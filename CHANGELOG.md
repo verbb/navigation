@@ -4,6 +4,7 @@
 
 ### Changed
 - Changed `node.active` and `node.hasActiveChild()` so a parent, such as a passive or Dynamic node, is no longer active or open when a child only matches because the current page is under that child’s URL. Only a current child now marks its parent. The child itself stays active.
+- Changed new nodes linked to an element that’s disabled, or disabled on some sites, to start disabled on those sites and become enabled when the element is enabled, matching nodes whose element is disabled after it’s linked. Previously they started enabled. Existing nodes keep their current state, and pending or expired entries aren’t affected.
 
 ### Fixed
 - Fixed the menu builder failing to load, and Products Dynamic nodes failing to open, on Commerce 5.6 and earlier.

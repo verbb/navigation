@@ -1328,6 +1328,7 @@ class Node extends Element
             $this->setEnabledForSite(true);
         }
 
+        $this->_applyLinkedElementStatuses();
         $this->clearPendingPublish();
     }
 
@@ -1437,6 +1438,12 @@ class Node extends Element
                     $this->enabled && (bool)$this->getEnabledForSite(),
                 );
             }
+        }
+
+        // Staged additions, including staged duplicates, are disabled until published, which
+        // applies this instead. Live duplicates keep their source node's state.
+        if ($isNew && !$this->propagating && !$this->duplicateOf && !$this->getIsPendingPublish()) {
+            $this->_applyLinkedElementStatuses();
         }
 
         return parent::beforeSave($isNew);
@@ -1913,6 +1920,63 @@ EOD;
 
     // Private Methods
     // =========================================================================
+
+    /**
+     * A new link starts from its element's status on each site, the state linked status
+     * sync would have left had the element been disabled after it was linked. Later
+     * status changes then follow the element through that sync as usual.
+     */
+    private function _applyLinkedElementStatuses(): void
+    {
+        $nodeType = $this->nodeType();
+
+        if (!$this->elementId || !$this->isElement() || !$nodeType instanceof ElementNodeType) {
+            return;
+        }
+
+        $elementType = $nodeType::getElementType();
+        $ownerElementSiteId = (int)$this->getElementSiteId();
+        $supportedSiteIds = array_map(static fn($site) => is_array($site) ? (int)$site['siteId'] : (int)$site, $this->getSupportedSites());
+        $isLive = static fn(?ElementInterface $element): bool => !$element || ($element->enabled && $element->getEnabledForSite());
+
+        // Match how linked status sync decides between the per-site and global flag, so it can
+        // later enable the node again when the element is enabled.
+        if (!Craft::$app->getIsMultiSite() || count($supportedSiteIds) <= 1) {
+            $ownerElement = $elementType::find()->id($this->elementId)->siteId($ownerElementSiteId)->status(null)->one();
+
+            if (!$isLive($ownerElement)) {
+                $this->enabled = false;
+            }
+
+            return;
+        }
+
+        // Load every site's version once, rather than one query per menu site.
+        $elements = [];
+
+        foreach ($elementType::find()->id($this->elementId)->site('*')->status(null)->all() as $element) {
+            $elements[(int)$element->siteId] = $element;
+        }
+
+        $ownerElement = $elements[$ownerElementSiteId] ?? null;
+        $ownerSiteId = (int)$this->siteId;
+        $siteSettings = $this->id ? Navigation::$plugin->getNodeSites()->getAllSettingsForNode($this->id) : [];
+        $map = [];
+
+        foreach ($supportedSiteIds as $siteId) {
+            $element = $ownerElement;
+
+            if ($siteId !== $ownerSiteId) {
+                // Propagated sites link to their own version of the element when it exists (see beforeSave()).
+                $linkedSiteId = $siteSettings[$siteId]->linkedElementSiteId ?? null;
+                $element = $elements[$linkedSiteId ?? $siteId] ?? $ownerElement;
+            }
+
+            $map[$siteId] = (bool)$this->getEnabledForSite($siteId) && $isLive($element);
+        }
+
+        $this->setEnabledForSite($map);
+    }
 
     private function _hasEagerLoadedMenu(): bool
     {
