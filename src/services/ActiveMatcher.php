@@ -368,10 +368,48 @@ class ActiveMatcher extends Component
         }
 
         if ($node->isSite()) {
-            return true;
+            // A root site's base URL also prefixes every page of a sibling site in a subfolder, such
+            // as `/fr/`. The page belongs to that site, so only a Site node within it is active.
+            $owningSiteUrl = $this->_owningSiteUrl($currentUrl);
+
+            return $owningSiteUrl === null
+                || $nodeUrl === $owningSiteUrl
+                || str_starts_with($nodeUrl, $owningSiteUrl . '/');
         }
 
         return $nodeUrl !== $siteUrl;
+    }
+
+    /**
+     * The base URL of the site a URL belongs to: the longest site base URL that contains it. Base
+     * URLs are read the way a Site node reads them, without the preview tokens or script name that
+     * `UrlHelper::siteUrl()` can add.
+     */
+    private function _owningSiteUrl(string $currentUrl): ?string
+    {
+        $request = Craft::$app->getRequest();
+        $owningSiteUrl = null;
+
+        foreach (Craft::$app->getSites()->getAllSites() as $site) {
+            $baseUrl = $site->hasUrls ? (string)$site->getBaseUrl() : '';
+
+            if ($baseUrl !== '' && UrlHelper::isRootRelativeUrl($baseUrl)) {
+                $baseUrl = $request->hostInfo . '/' . ltrim($baseUrl, '/');
+            }
+
+            if (!UrlHelper::isAbsoluteUrl($baseUrl)) {
+                continue;
+            }
+
+            $baseUrl = $this->_normalizeUrlString($baseUrl, false);
+
+            if (($currentUrl === $baseUrl || str_starts_with($currentUrl, $baseUrl . '/'))
+                && strlen($baseUrl) > strlen($owningSiteUrl ?? '')) {
+                $owningSiteUrl = $baseUrl;
+            }
+        }
+
+        return $owningSiteUrl;
     }
 
     private function _normalizeNodeUrl(NodeElement $node, string $nodeUrl, mixed $request, bool $decode): string

@@ -12,6 +12,7 @@
 - Fixed menu nodes not being current when the page URL has a query string after a trailing slash, such as `/about/?utm_source=x`, and the home page never being current or active with any query string.
 - Fixed Custom node URLs with percent-encoded characters, such as `/pages/%C3%BCber` copied from the address bar, never matching the current page.
 - Fixed a Custom node for the site’s base URL being active on every page when the base URL has uppercase letters.
+- Fixed a Site node for a site at the root URL being active on every page of a sibling site in a subfolder, such as `/fr/`, and `getActiveNode()` returning it there instead of that site’s node.
 
 ## 4.1.1 - 2026-11-24
 
