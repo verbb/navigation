@@ -334,6 +334,7 @@ class NodeQuery extends ElementQuery
         }
 
         Navigation::$plugin->getNodeRead()->deferLinkedElements($rows);
+        Navigation::$plugin->getNodeRead()->deferMenus($rows);
 
         if ($this->shouldWireNodeHierarchy()) {
             $rows = Navigation::$plugin->getNodeRead()->assembleNodeHierarchyForQueryResult(

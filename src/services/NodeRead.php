@@ -25,6 +25,7 @@ class NodeRead extends Component
     // =========================================================================
 
     private ?WeakMap $_deferredLinkedElements = null;
+    private ?WeakMap $_deferredMenus = null;
     private ?WeakMap $_loadingLinkedElementBatches = null;
 
 
@@ -130,6 +131,49 @@ class NodeRead extends Component
 
             unset($this->_loadingLinkedElementBatches[$batch]);
         }
+
+        return true;
+    }
+
+    /**
+     * Shares one lazy menu lookup between nodes from the same read, so reading each node's menu
+     * (such as the GraphQL `menuHandle` and `menuName` fields) costs one query per menu and site.
+     */
+    public function deferMenus(array $nodes): void
+    {
+        $this->_deferredMenus ??= new WeakMap();
+        $batch = new WeakMap();
+
+        foreach ($nodes as $node) {
+            if ($node instanceof NodeElement && $node->menuId) {
+                $batch[$node] = true;
+                $this->_deferredMenus[$node] = $batch;
+            }
+        }
+    }
+
+    public function loadDeferredMenus(NodeElement $node): bool
+    {
+        $batch = $this->_deferredMenus[$node] ?? null;
+
+        if ($batch === null) {
+            return false;
+        }
+
+        $nodes = [];
+
+        foreach ($batch as $member => $unused) {
+            // Nodes moved into a later batch keep that batch. Only load the menu this node asked
+            // for, so a read across many menus or sites doesn't query every one of them at once.
+            if (($this->_deferredMenus[$member] ?? null) === $batch
+                && $member->menuId === $node->menuId
+                && $member->siteId === $node->siteId) {
+                $nodes[] = $member;
+                unset($this->_deferredMenus[$member]);
+            }
+        }
+
+        $this->eagerLoadMenus($nodes);
 
         return true;
     }

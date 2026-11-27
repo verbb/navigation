@@ -429,6 +429,7 @@ class NavigationCache extends Component
                     $node->$attribute = $nodeData[$attribute];
                 }
             }
+
             $node->enabled = (bool)($nodeData['enabled'] ?? true);
             $node->setEnabledForSite((bool)($nodeData['enabledForSite'] ?? true));
             $node->setUrl($nodeData['url'] ?? null);
@@ -446,6 +447,7 @@ class NavigationCache extends Component
         }
 
         Navigation::$plugin->getNodeRead()->deferLinkedElements($nodes);
+        Navigation::$plugin->getNodeRead()->deferMenus($nodes);
 
         return $nodes;
     }
@@ -550,8 +552,10 @@ class NavigationCache extends Component
                         return false;
                     }
                 }
+
                 return true;
             }
+
             return $value === null || is_scalar($value);
         };
 

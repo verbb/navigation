@@ -386,6 +386,7 @@ class Node extends Element
     private ?int $_linkedElementSiteId = null;
     private ?Menu $_eagerLoadedMenu = null;
     private bool $_eagerLoadedMenuResolved = false;
+    private ?array $_eagerLoadedMenuFor = null;
     private ?array $_limitTreeBeforeDelete = null;
     // Read-time Dynamic projections — kept off Craft's ElementCollection so
     // getEagerLoadedElements() never runs setNextPrev across Node ↔ ProjectedNode.
@@ -835,21 +836,32 @@ class Node extends Element
             return null;
         }
 
-        if ($this->_eagerLoadedMenu !== null || ($this->_eagerLoadedMenuResolved ?? false)) {
+        if (!$this->_hasEagerLoadedMenu()) {
+            // Load the menu for every node from the same read at once, rather than one query per node.
+            Navigation::$plugin->getNodeRead()->loadDeferredMenus($this);
+        }
+
+        if ($this->_hasEagerLoadedMenu()) {
             return $this->_eagerLoadedMenu;
         }
 
-        return Menu::find()
+        $menu = Menu::find()
             ->id($this->menuId)
             ->siteId($this->siteId)
             ->status(null)
             ->one();
+
+        $this->setEagerLoadedMenu($menu);
+
+        return $menu;
     }
 
     public function setEagerLoadedMenu(?Menu $menu): void
     {
         $this->_eagerLoadedMenu = $menu;
         $this->_eagerLoadedMenuResolved = true;
+        // A node moved to another menu or site, or a copy of it, must not reuse this menu.
+        $this->_eagerLoadedMenuFor = [$this->menuId, $this->siteId];
     }
 
     /**
@@ -1901,6 +1913,11 @@ EOD;
 
     // Private Methods
     // =========================================================================
+
+    private function _hasEagerLoadedMenu(): bool
+    {
+        return $this->_eagerLoadedMenuResolved && $this->_eagerLoadedMenuFor === [$this->menuId, $this->siteId];
+    }
 
     /**
      * Wires prev/next across stored Nodes and ProjectedNodes.
