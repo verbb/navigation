@@ -74,6 +74,8 @@ For a sidebar that lists the current page’s siblings, replace the ancestor-bas
 
 This example deliberately selects direct siblings. If your design needs all descendants, choose the intended section root explicitly instead. The [section sidebar guide](/user-guides/templating/build-a-section-sidebar-with-context-api) explains the available choices.
 
+A parent is also no longer active when a child only matches by path. If a passive **Resources** node has a **Pages** child at `/pages`, visiting `/pages/about` makes **Pages** active, but **Resources** isn’t active and its `hasActiveChild()` returns `false`. Navigation 3 marked **Resources** as well. Only a current child, whose URL exactly matches the page, marks its parent. Templates that open a dropdown for any page in a child’s section can check each child’s `active` state instead.
+
 ### `hasActiveChild()` Return Type
 
 `hasActiveChild()` returns a `bool` in Navigation 4. If custom PHP checks strictly for `null` to detect the absence of an active child, replace that condition with `false`:
