@@ -51,6 +51,41 @@ class NavigationField extends Field
         ]);
     }
 
+    public function normalizeValue(mixed $value, ?ElementInterface $element): mixed
+    {
+        // The value is a menu handle. Templates pass it to node queries as criteria, so
+        // nothing else may reach them. An array stored before this was enforced is read
+        // as the handle it holds, so the entry still shows that menu, or as empty otherwise.
+        if (is_array($value)) {
+            $value = $value['handle'] ?? null;
+        }
+
+        return is_string($value) ? $value : null;
+    }
+
+    public function normalizeValueFromRequest(mixed $value, ?ElementInterface $element): mixed
+    {
+        // Keep an invalid submission until validation reports it. Saves that skip
+        // validation still store only a handle, because serializeValue() normalizes it.
+        if ($value !== null && !is_string($value)) {
+            return $value;
+        }
+
+        return $this->normalizeValue($value, $element);
+    }
+
+    public function serializeValue(mixed $value, ?ElementInterface $element): mixed
+    {
+        return $this->normalizeValue($value, $element);
+    }
+
+    public function getElementValidationRules(): array
+    {
+        return [
+            ['string'],
+        ];
+    }
+
     public function getContentGqlType(): Type|array
     {
         return [
@@ -82,7 +117,8 @@ class NavigationField extends Field
         return Craft::$app->getView()->renderTemplate('navigation/_field/input', [
             'id' => $id,
             'name' => $this->handle,
-            'value' => $value,
+            // A rejected submission is kept for validation, but the select can only show a handle.
+            'value' => is_string($value) ? $value : null,
             'options' => $options,
         ]);
     }

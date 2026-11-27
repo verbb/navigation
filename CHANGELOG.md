@@ -11,6 +11,7 @@
 - Fixed the menu builder failing to load, and Products Dynamic nodes failing to open, on Commerce 5.6 and earlier.
 - Fixed lowered node or depth limits preventing editors from editing, reordering or deleting existing menu nodes.
 - Fixed deleting a linked entry for one site leaving that site’s menu nodes enabled without a URL.
+- Fixed Navigation fields accepting and returning values other than a menu handle.
 - Fixed `one()`, `nth()` and `uid()` node queries, and the `navigationNode` GraphQL query, returning nodes without their children.
 - Fixed node queries using `withNodeHierarchy(false)`, eager-loaded `children` or no menu running an extra database query for each node when resolving active states.
 - Fixed the `menuHandle`, `menuName`, `navHandle` and `navName` GraphQL node fields, and `node.menu`, running a database query for each node.
