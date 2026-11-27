@@ -9,6 +9,9 @@
 - Fixed `one()`, `nth()` and `uid()` node queries, and the `navigationNode` GraphQL query, returning nodes without their children.
 - Fixed node queries using `withNodeHierarchy(false)`, eager-loaded `children` or no menu running an extra database query for each node when resolving active states.
 - Fixed the `menuHandle`, `menuName`, `navHandle` and `navName` GraphQL node fields, and `node.menu`, running a database query for each node.
+- Fixed menu nodes not being current when the page URL has a query string after a trailing slash, such as `/about/?utm_source=x`, and the home page never being current or active with any query string.
+- Fixed Custom node URLs with percent-encoded characters, such as `/pages/%C3%BCber` copied from the address bar, never matching the current page.
+- Fixed a Custom node for the site’s base URL being active on every page when the base URL has uppercase letters.
 
 ## 4.1.1 - 2026-11-24
 

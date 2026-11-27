@@ -196,9 +196,10 @@ class ActiveMatcher extends Component
     {
         $request = Craft::$app->getRequest();
         $pageTrigger = Craft::$app->getConfig()->getGeneral()->getPageTrigger();
-        $currentUrl = trim(urldecode($request->getAbsoluteUrl()), '/');
-        $currentUrl = preg_replace('/\?.*/', '', $currentUrl);
-        $currentUrl = strtolower($currentUrl);
+        // Drop the query string before trimming, so `/about/?x=1` and `/?utm_source=x` lose their
+        // trailing slash like `/about/` and `/` do. Custom node URLs are decoded the same way.
+        $currentUrl = preg_replace('/[?#].*/s', '', $request->getAbsoluteUrl());
+        $currentUrl = $this->_normalizeUrlString($currentUrl);
 
         if (!str_starts_with($pageTrigger, '?')) {
             $pageTrigger = preg_quote($pageTrigger, '/');
@@ -305,7 +306,7 @@ class ActiveMatcher extends Component
             return self::MATCH_NONE;
         }
 
-        $siteUrl = trim(UrlHelper::siteUrl('', null, null, $node->siteId), '/');
+        $siteUrl = $this->_normalizeUrlString(UrlHelper::siteUrl('', null, null, $node->siteId), false);
         $nodeUrl = $this->_resolveMatchUrl($node, $request);
 
         if ($nodeUrl === null) {
@@ -346,7 +347,7 @@ class ActiveMatcher extends Component
                 $nodeUrl .= $node->urlSuffix;
             }
 
-            return $this->_normalizeNodeUrl($node, $nodeUrl, $request);
+            return $this->_normalizeNodeUrl($node, $nodeUrl, $request, false);
         }
 
         $nodeUrl = (string)$node->getUrl(true);
@@ -355,7 +356,9 @@ class ActiveMatcher extends Component
             return null;
         }
 
-        return $this->_normalizeNodeUrl($node, $nodeUrl, $request);
+        // Element URLs come from Craft already decoded. Only URLs an editor typed or pasted,
+        // such as Custom node URLs copied from the address bar, can be percent-encoded.
+        return $this->_normalizeNodeUrl($node, $nodeUrl, $request, !$node->isElement());
     }
 
     private function _matchesPathPrefix(NodeElement $node, string $currentUrl, string $nodeUrl, string $siteUrl): bool
@@ -371,7 +374,7 @@ class ActiveMatcher extends Component
         return $nodeUrl !== $siteUrl;
     }
 
-    private function _normalizeNodeUrl(NodeElement $node, string $nodeUrl, mixed $request): string
+    private function _normalizeNodeUrl(NodeElement $node, string $nodeUrl, mixed $request, bool $decode): string
     {
         $nodeUrl = strtolower($nodeUrl);
 
@@ -387,7 +390,17 @@ class ActiveMatcher extends Component
                 : UrlHelper::siteUrl($nodeUrl, null, null, $node->siteId);
         }
 
-        return trim($nodeUrl, '/');
+        return $this->_normalizeUrlString($nodeUrl, $decode);
+    }
+
+    /**
+     * Trims and lowercases a URL for comparison. Decoding is for URLs in the form a browser sends,
+     * like the current request, which Craft decodes before routing (`+` becomes a space). Element
+     * URLs are already decoded, so decoding them again would break URIs that contain `+` or `%`.
+     */
+    private function _normalizeUrlString(string $url, bool $decode = true): string
+    {
+        return strtolower(trim($decode ? urldecode($url) : $url, '/'));
     }
 
     /**
@@ -460,9 +473,9 @@ class ActiveMatcher extends Component
             return self::MATCH_NONE;
         }
 
-        $siteUrl = trim(UrlHelper::siteUrl('', null, null, $node->siteId), '/');
         $currentUrl = $this->normalizeCurrentUrl();
-        $nodeUrl = trim(strtolower($nodeUrl), '/');
+        // Projected children link to elements, whose URLs are already decoded.
+        $nodeUrl = $this->_normalizeUrlString($nodeUrl, false);
 
         if ($node->uri === '__home__') {
             return $currentUrl === $nodeUrl ? self::MATCH_EXACT : self::MATCH_NONE;
