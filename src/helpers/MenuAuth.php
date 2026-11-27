@@ -199,6 +199,7 @@ class MenuAuth
         if (!Navigation::$plugin->getBuildSessions()->canAuthorPendingNode($node, (int)$user->id)) {
             return false;
         }
+
         $type = $node->nodeType();
 
         if (!$type || !MenuPermissions::isTypeEnabled($menu->permissions ?? [], $type::class, $type->getPermissionEnabledDefault())) {
@@ -211,6 +212,10 @@ class MenuAuth
             if (!$parent || !Navigation::$plugin->getBuildSessions()->canAuthorPendingNode($parent, (int)$user->id)) {
                 return false;
             }
+        }
+
+        if (!self::_canMoveSubtreeToParent($user, $node, $node->getParentId())) {
+            return false;
         }
 
         if ($type instanceof Dynamic && !self::canAuthorDynamicSource($node, $user)) {
@@ -258,6 +263,7 @@ class MenuAuth
             if (!$source) {
                 continue;
             }
+
             // Both constraints must match independently: picker settings can use
             // the same criterion (e.g. sectionId) as the allowed source.
             $matches = true;
@@ -278,6 +284,7 @@ class MenuAuth
 
                 if (!$query->andWhere(['elements.id' => $element->id, 'elements_sites.siteId' => $element->siteId])->exists()) {
                     $matches = false;
+
                     break;
                 }
             }
@@ -286,6 +293,7 @@ class MenuAuth
                 return true;
             }
         }
+
         return false;
     }
 
@@ -358,6 +366,7 @@ class MenuAuth
                     if ($source->getIsPendingPublish() || $source->getIsPendingDelete()) {
                         throw new BadRequestHttpException('Save or discard pending changes before copying this node.');
                     }
+
                     $target = clone $source;
                     $target->id = null;
                     $target->siteId = $targetSiteId;
@@ -389,6 +398,7 @@ class MenuAuth
             || !is_a(Craft::$app->getElements()->getElementTypeById((int)$rawElementId) ?? '', Node::class, true)) {
             return; // Craft validates identifiers and permissions for other element types.
         }
+
         $elementId = self::_moveId($rawElementId);
         $siteId = self::_moveId($request->getBodyParam('siteId'));
         $node = Node::find()->id($elementId)
@@ -420,6 +430,7 @@ class MenuAuth
                 if (!$target) {
                     throw new BadRequestHttpException('Invalid move target.');
                 }
+
                 $nodes[] = $target;
             }
         }
@@ -519,6 +530,7 @@ class MenuAuth
             || filter_var($value, FILTER_VALIDATE_INT) === false) {
             throw new BadRequestHttpException('Invalid move identifier.');
         }
+
         return (int)$value;
     }
 
@@ -529,5 +541,35 @@ class MenuAuth
         }
 
         return $menu;
+    }
+
+    /**
+     * Saving an existing node under a new parent (for example from Craft's native node
+     * editor) moves its whole subtree. Apply the same descendant ownership check as builder
+     * and structure moves, so another editor's staged nodes can't be carried along.
+     */
+    private static function _canMoveSubtreeToParent(?User $user, Node $node, ?int $parentId): bool
+    {
+        $nodeId = $node->getCanonicalId();
+
+        // New nodes have no subtree, and without staging there is no staged work to protect.
+        if (!$nodeId || !Navigation::$plugin->getBuildSessions()->isStagingEnabled()) {
+            return true;
+        }
+
+        // Compare against the stored position, since drafts and posted values carry the new parent.
+        $current = Node::find()->id($nodeId)->menuId($node->menuId)->siteId($node->siteId)->status(null)->one();
+
+        if (!$current || (int)$current->getParent()?->id === (int)$parentId) {
+            return true;
+        }
+
+        foreach ($current->getDescendants()->status(null)->all() as $descendant) {
+            if (!self::canMoveNode($user, $descendant)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
