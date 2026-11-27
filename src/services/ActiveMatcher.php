@@ -473,6 +473,8 @@ class ActiveMatcher extends Component
 
         $hasActiveChild = false;
 
+        // Propagate the same way resolve() does: only a current descendant makes the
+        // parent active. A child's own path-section match stays on that child.
         foreach ($node->getChildren()->all() as $child) {
             if ($child instanceof ProjectedNode) {
                 $matchType = $this->_matchProjectedType($child);
@@ -480,13 +482,13 @@ class ActiveMatcher extends Component
                 $isActive = $matchType !== self::MATCH_NONE;
                 $child->setActiveState($isCurrent, $isActive);
 
-                if ($isCurrent || $isActive) {
+                if ($isCurrent) {
                     $hasActiveChild = true;
                 }
             } elseif ($child instanceof NodeElement) {
                 $this->_resolveProjectionsForNode($child);
 
-                if ($child->hasResolvedActiveState() && ($child->getActiveState()->isCurrent || $child->getActiveState()->isActive)) {
+                if ($child->hasResolvedActiveState() && ($child->getActiveState()->isCurrent || $child->getActiveState()->hasActiveChild)) {
                     $hasActiveChild = true;
                 }
             }
