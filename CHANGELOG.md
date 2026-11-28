@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.0 - 2026-11-29
 
 ### Changed
 - Changed `node.active` and `node.hasActiveChild()` so a parent, such as a passive or Dynamic node, is no longer active or open when a child only matches because the current page is under that child’s URL. Only a current child now marks its parent. The child itself stays active.
