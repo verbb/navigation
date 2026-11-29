@@ -325,27 +325,27 @@ class Node extends Element
 
     public function canView(User $user): bool
     {
-        return true;
+        return $this->_userCanManageNav($user);
     }
 
     public function canSave(User $user): bool
     {
-        return true;
+        return $this->_userCanManageNav($user);
     }
 
     public function canDuplicate(User $user): bool
     {
-        return true;
+        return $this->_userCanManageNav($user);
     }
 
     public function canDelete(User $user): bool
     {
-        return true;
+        return $this->_userCanManageNav($user);
     }
 
     public function canCreateDrafts(User $user): bool
     {
-        return true;
+        return $this->_userCanManageNav($user);
     }
 
     public function getElement(): ?ElementInterface
@@ -679,15 +679,19 @@ class Node extends Element
             switch ($nav->propagationMethod) {
                 case Nav::PROPAGATION_METHOD_NONE:
                     $include = $siteSettings->siteId == $this->siteId;
+
                     break;
                 case Nav::PROPAGATION_METHOD_SITE_GROUP:
                     $include = $allSites[$siteSettings->siteId]->groupId == $allSites[$this->siteId]->groupId;
+
                     break;
                 case Nav::PROPAGATION_METHOD_LANGUAGE:
                     $include = $allSites[$siteSettings->siteId]->language == $allSites[$this->siteId]->language;
+
                     break;
                 default:
                     $include = true;
+
                     break;
             }
 
@@ -1197,6 +1201,18 @@ EOD;
     // Private Methods
     // =========================================================================
 
+    private function _userCanManageNav(User $user): bool
+    {
+        // Craft's own element actions rely on these checks, so they must match the builder's "Manage" permission
+        $nav = $this->navId ? Navigation::$plugin->getNavs()->getNavById($this->navId) : null;
+
+        if (!$nav) {
+            return false;
+        }
+
+        return $user->can('navigation-manageNav:' . $nav->uid);
+    }
+
     private function _getObject(): array
     {
         return [
@@ -1263,6 +1279,7 @@ EOD;
 
             if ($parentId == $canonicalParentId) {
                 $structuresService->remove($this->structureId, $this);
+
                 return;
             }
         }

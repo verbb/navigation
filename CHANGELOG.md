@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Adding, editing and deleting nodes now requires the “Manage” permission for that navigation.
+
+### Fixed
+- Fixed a high-severity missing authorization vulnerability affecting nodes.
+
 ## 2.1.6 - 2026-10-17
 
 ### Fixed

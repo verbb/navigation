@@ -8,6 +8,7 @@ use craft\web\Controller;
 use verbb\navigation\Navigation;
 use verbb\navigation\elements\Node;
 
+use yii\web\BadRequestHttpException;
 use yii\web\Response;
 
 class NodesController extends Controller
@@ -49,6 +50,8 @@ class NodesController extends Controller
         $navId = $request->getRequiredParam('navId');
         $siteId = $request->getParam('siteId');
 
+        $this->_requireManageNav($navId);
+
         $nodes = $nodesService->getNodesForNav($navId, $siteId);
 
         $options = [];
@@ -85,7 +88,8 @@ class NodesController extends Controller
         $node->elementId = $elementId;
         $node->elementSiteId = $request->getParam("{$prefix}elementSiteId", $node->elementSiteId);
         $node->siteId = $request->getParam("{$prefix}siteId", $node->siteId);
-        $node->navId = $request->getParam("{$prefix}navId", $node->navId);
+        // Each posted node can target any nav, so check permission per node rather than once per request
+        $node->navId = $this->_requireManageNav($request->getParam("{$prefix}navId"));
         $node->url = $request->getParam("{$prefix}url", $node->url);
         $node->type = $request->getParam("{$prefix}type", $node->type);
         $node->classes = $request->getParam("{$prefix}classes", $node->classes);
@@ -100,6 +104,19 @@ class NodesController extends Controller
         $node->setFieldValuesFromRequest('fields');
 
         return $node;
+    }
+
+    private function _requireManageNav(mixed $navId): int
+    {
+        $nav = is_numeric($navId) ? Navigation::$plugin->getNavs()->getNavById((int)$navId) : null;
+
+        if (!$nav) {
+            throw new BadRequestHttpException('Invalid navigation ID.');
+        }
+
+        $this->requirePermission('navigation-manageNav:' . $nav->uid);
+
+        return (int)$nav->id;
     }
 
 }
