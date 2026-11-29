@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Adding, editing, moving, duplicating and deleting nodes now requires the “Manage” permission for that navigation.
+- Saving a navigation’s settings now requires the “Edit navigation settings” permission for that navigation, or “Create navigations” for a new one. Reordering navigations requires “Create navigations”, and duplicating one also requires “Manage” for the source navigation.
+
+### Fixed
+- Fixed a critical-severity missing authorization vulnerability affecting navigations and nodes.
+
 ## 3.0.23 - 2026-09-13
 
 ### Changed

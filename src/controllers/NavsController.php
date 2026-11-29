@@ -33,7 +33,7 @@ class NavsController extends Controller
     {
         /* @var Settings $settings */
         $settings = Navigation::$plugin->getSettings();
-        
+
         // Get the current site from the global query param
         $siteHandle = Craft::$app->getRequest()->getParam('site', Craft::$app->getSites()->getPrimarySite()->handle);
         $site = Craft::$app->getSites()->getSiteByHandle($siteHandle);
@@ -72,7 +72,7 @@ class NavsController extends Controller
 
                 $tab2 = new FieldLayoutTab(['name' => 'Advanced']);
                 $tab2->setLayout($nav->fieldLayout);
-                
+
                 $tab2->setElements([
                     Craft::createObject([
                         'class' => UrlSuffixField::class,
@@ -173,7 +173,11 @@ class NavsController extends Controller
             if (!$nav) {
                 throw new BadRequestHttpException("Invalid navigation ID: $navId");
             }
+
+            $this->requirePermission('navigation-editNav:' . $nav->uid);
         } else {
+            $this->requirePermission('navigation-createNavs');
+
             $nav = new Nav();
         }
 
@@ -229,6 +233,9 @@ class NavsController extends Controller
         $this->requirePostRequest();
         $this->requireAcceptsJson();
 
+        // The index only offers reordering to users who can create navs.
+        $this->requirePermission('navigation-createNavs');
+
         $navIds = Json::decode(Craft::$app->getRequest()->getRequiredBodyParam('ids'));
         Navigation::$plugin->getNavs()->reorderNavs($navIds);
 
@@ -252,8 +259,18 @@ class NavsController extends Controller
 
     public function actionDuplicateNav(): ?Response
     {
+        $this->requirePostRequest();
+
         $navId = Craft::$app->getRequest()->getRequiredBodyParam('id');
         $nav = Navigation::$plugin->getNavs()->getNavById($navId);
+
+        if (!$nav) {
+            throw new BadRequestHttpException("Invalid navigation ID: $navId");
+        }
+
+        // Duplicating copies the source nav's nodes into a new nav.
+        $this->requirePermission('navigation-manageNav:' . $nav->uid);
+        $this->requirePermission('navigation-createNavs');
 
         $newNav = clone $nav;
         $newNav->id = null;
@@ -273,7 +290,7 @@ class NavsController extends Controller
             ->navId($nav->id)
             ->level(1)
             ->status(null)
-            ->all();;
+            ->all();
 
         $newAttributes = ['navId' => $newNav->id];
         $this->_duplicateElements($elements, $newAttributes);

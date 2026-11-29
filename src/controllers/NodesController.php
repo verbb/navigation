@@ -8,6 +8,7 @@ use craft\web\Controller;
 use verbb\navigation\Navigation;
 use verbb\navigation\elements\Node;
 
+use yii\web\BadRequestHttpException;
 use yii\web\Response;
 
 class NodesController extends Controller
@@ -24,9 +25,22 @@ class NodesController extends Controller
 
         $nodesPost = $this->request->getRequiredParam('nodes');
 
+        if (!is_array($nodesPost) || !$nodesPost) {
+            throw new BadRequestHttpException('No nodes to add.');
+        }
+
+        // Check every node's nav before saving any, so a later node can't land in a nav the user can't manage.
+        $nodes = [];
+
         foreach ($nodesPost as $key => $nodePost) {
             $node = $this->_setNodeFromPost("nodes.{$key}.");
 
+            $this->_requireManageNav($node->navId);
+
+            $nodes[] = $node;
+        }
+
+        foreach ($nodes as $node) {
             // Add this new node to the nav, to assist with validation
             $nodesService->setTempNodes([$node]);
 
@@ -47,6 +61,8 @@ class NodesController extends Controller
         $navId = $this->request->getRequiredParam('navId');
         $siteId = $this->request->getParam('siteId');
 
+        $this->_requireManageNav($navId);
+
         $nodes = $nodesService->getNodesForNav($navId, $siteId);
 
         $options = [];
@@ -61,6 +77,17 @@ class NodesController extends Controller
 
     // Private Methods
     // =========================================================================
+
+    private function _requireManageNav(mixed $navId): void
+    {
+        $nav = is_numeric($navId) ? Navigation::$plugin->getNavs()->getNavById((int)$navId) : null;
+
+        if (!$nav) {
+            throw new BadRequestHttpException('Invalid navigation ID.');
+        }
+
+        $this->requirePermission('navigation-manageNav:' . $nav->uid);
+    }
 
     private function _setNodeFromPost($prefix = ''): Node
     {

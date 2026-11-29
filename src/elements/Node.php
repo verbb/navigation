@@ -151,7 +151,7 @@ class Node extends Element
 
             if (preg_match('/^nav:(.+)$/', $source, $matches)) {
                 $nav = Navigation::$plugin->getNavs()->getNavByUid($matches[1]);
-                
+
                 if ($nav) {
                     $navs[] = $nav;
                 }
@@ -201,7 +201,7 @@ class Node extends Element
         // Get the group we need to check permissions on
         if (preg_match('/^nav:(\d+)$/', $source, $matches)) {
             $nav = Navigation::$plugin->getNavs()->getNavById($matches[1]);
-        } else if (preg_match('/^nav:(.+)$/', $source, $matches)) {
+        } elseif (preg_match('/^nav:(.+)$/', $source, $matches)) {
             $nav = Navigation::$plugin->getNavs()->getNavByUid($matches[1]);
         }
 
@@ -327,27 +327,27 @@ class Node extends Element
 
     public function canView(User $user): bool
     {
-        return true;
+        return $this->_canManageNav($user);
     }
 
     public function canSave(User $user): bool
     {
-        return true;
+        return $this->_canManageNav($user);
     }
 
     public function canDuplicate(User $user): bool
     {
-        return true;
+        return $this->_canManageNav($user);
     }
 
     public function canDelete(User $user): bool
     {
-        return true;
+        return $this->_canManageNav($user);
     }
 
     public function canCreateDrafts(User $user): bool
     {
-        return true;
+        return $this->_canManageNav($user);
     }
 
     public function getChipLabelHtml(): string
@@ -475,7 +475,7 @@ class Node extends Element
     {
         if ($this->nodeType()) {
             $url = $this->nodeType()->getUrl();
-        } else if ($this->isElement()) {
+        } elseif ($this->isElement()) {
             $url = $this->getElementUrl();
         } else {
             $url = $this->getRawUrl();
@@ -618,7 +618,7 @@ class Node extends Element
             }
         } catch (Throwable $e) {
             // This will throw an error if the class exists, but the plugin disabled/uninstalled,
-            // despite the check with `class_exists()` 
+            // despite the check with `class_exists()`
         }
 
         $classNameParts = explode('\\', $this->type);
@@ -656,7 +656,7 @@ class Node extends Element
             }
         } catch (Throwable $e) {
             // This will throw an error if the class exists, but the plugin disabled/uninstalled,
-            // despite the check with `class_exists()` 
+            // despite the check with `class_exists()`
         }
 
         // Convert to rgb to play nice with opacity alterations
@@ -719,15 +719,19 @@ class Node extends Element
                 switch ($nav->propagationMethod) {
                     case Nav::PROPAGATION_METHOD_NONE:
                         $include = $siteSettings->siteId == $this->siteId;
+
                         break;
                     case Nav::PROPAGATION_METHOD_SITE_GROUP:
                         $include = $allSites[$siteSettings->siteId]->groupId == $allSites[$this->siteId]->groupId;
+
                         break;
                     case Nav::PROPAGATION_METHOD_LANGUAGE:
                         $include = $allSites[$siteSettings->siteId]->language == $allSites[$this->siteId]->language;
+
                         break;
                     default:
                         $include = true;
+
                         break;
                 }
 
@@ -1152,7 +1156,7 @@ class Node extends Element
     {
         if ($attribute == 'typeLabel') {
             return $this->getTypeLabelHtml();
-        } else if ($attribute == 'actions') {
+        } elseif ($attribute == 'actions') {
             $tags = Html::tag('a', null, ['class' => 'settings icon', 'title' => 'Settings']) . Html::tag('a', null, ['class' => 'delete icon', 'title' => 'Delete']);
 
             return Html::tag('div', $tags);
@@ -1164,7 +1168,7 @@ class Node extends Element
     protected function metaFieldsHtml(bool $static): string
     {
         $nav = $this->getNav();
-        
+
         $fields = [];
 
         // Type
@@ -1238,10 +1242,18 @@ EOD;
 
         return implode("\n", $fields);
     }
-    
+
 
     // Private Methods
     // =========================================================================
+
+    private function _canManageNav(User $user): bool
+    {
+        // Craft checks this before and after applying posted values, so moving a node checks both navs.
+        $nav = $this->navId ? Navigation::$plugin->getNavs()->getNavById((int)$this->navId) : null;
+
+        return $nav && $user->can("navigation-manageNav:$nav->uid");
+    }
 
     private function _getObject(): array
     {
@@ -1309,6 +1321,7 @@ EOD;
 
             if ($parentId == $canonicalParentId) {
                 $structuresService->remove($this->structureId, $this);
+
                 return;
             }
         }
