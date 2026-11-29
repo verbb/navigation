@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- Twig in node custom URLs, classes and custom attribute values now renders in a sandbox. Site and current user variables, common filters and `if`, `for` and `set` tags still work, while other Twig such as `craft.*` queries is no longer available and a value using it renders empty.
+- Twig in node custom URLs, classes and custom attribute values now renders in a sandbox. Site and current user variables, `currentUser.can()` and `currentUser.isInGroup()`, the `url()`, `siteUrl()` and `alias()` functions, common filters and `if`, `for` and `set` tags still work. Other Twig, such as `craft.*` or functions from other plugins, is no longer available, and a value that uses it renders empty and logs a warning.
 - Require `verbb/base` 3.0.17 or later within 3.x.
 - Adding, editing, moving, duplicating and deleting nodes now requires the “Manage” permission for that navigation.
 - Saving a navigation’s settings now requires the “Edit navigation settings” permission for that navigation, or “Create navigations” for a new one. Reordering navigations requires “Create navigations”, and duplicating one also requires “Manage” for the source navigation.
