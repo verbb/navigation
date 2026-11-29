@@ -8,6 +8,8 @@ use verbb\navigation\Navigation;
 use verbb\navigation\elements\Node as NodeElement;
 use verbb\navigation\models\Node as NodeModel;
 
+use yii\web\BadRequestHttpException;
+
 use Exception;
 
 class NodesController extends Controller
@@ -119,10 +121,21 @@ class NodesController extends Controller
 
         $node = Navigation::$plugin->nodes->getNodeById($nodeIds[0], $siteId);
 
+        // Every node must belong to a nav the user can manage. Only nodes are looked up, so other element IDs can't be deleted here.
+        foreach ($nodeIds as $nodeId) {
+            $nodeToDelete = is_numeric($nodeId) ? NodeElement::find()->id($nodeId)->siteId('*')->anyStatus()->one() : null;
+
+            if (!$nodeToDelete) {
+                throw new BadRequestHttpException('Invalid node ID.');
+            }
+
+            $this->_requireManageNav($nodeToDelete->navId);
+        }
+
         // We need to go against `deleteElement()` which will kick up any child elements in the structure
         // to be attached to the parent - not what we want in this case, it'd be pandemonium.
         foreach ($nodeIds as $nodeId) {
-            if (!Craft::$app->getElements()->deleteElementById($nodeId)) {
+            if (!Craft::$app->getElements()->deleteElementById($nodeId, NodeElement::class)) {
                 return $this->asJson(['success' => false]);
             }
         }
@@ -151,6 +164,12 @@ class NodesController extends Controller
         $siteId = $request->getRequiredParam('siteId');
         $node = Navigation::$plugin->nodes->getNodeById($nodeId, $siteId);
 
+        if (!$node) {
+            throw new BadRequestHttpException('Invalid node ID.');
+        }
+
+        $this->_requireManageNav($node->navId);
+
         $view = Craft::$app->getView();
 
         $html = $view->renderTemplate('navigation/nodes/_modal', ['node' => $node]);
@@ -173,6 +192,12 @@ class NodesController extends Controller
         $nodeId = $request->getRequiredParam('nodeId');
         $siteId = $request->getRequiredParam('siteId');
         $node = Navigation::$plugin->nodes->getNodeById($nodeId, $siteId);
+
+        if (!$node) {
+            throw new BadRequestHttpException('Invalid node ID.');
+        }
+
+        $this->_requireManageNav($node->navId);
 
         // Override and reset
         $node->type = $request->getParam('type');
@@ -202,6 +227,9 @@ class NodesController extends Controller
 
         $siteId = $request->getRequiredParam('siteId');
         $navId = $request->getRequiredParam('navId');
+
+        // Check before granting access to edit the nav's structure
+        $this->_requireManageNav($navId);
 
         $nav = $navsService->getNavById($navId, $siteId);
         Craft::$app->getSession()->authorize('editStructure:' . $nav->structureId);
@@ -234,6 +262,8 @@ class NodesController extends Controller
 
             return null;
         }
+
+        $this->_requireManageNav($navId);
 
         $nodes = Navigation::$plugin->getNodes()->getNodesForNav($navId, $siteId);
 
@@ -274,6 +304,8 @@ class NodesController extends Controller
             if (!$node) {
                 throw new Exception(Craft::t('navigation', 'No node with the ID “{id}”', ['id' => $nodeId]));
             }
+
+            $this->_requireManageNav($node->navId);
         } else {
             $node = new NodeElement();
         }
@@ -293,6 +325,10 @@ class NodesController extends Controller
         $node->elementSiteId = $request->getParam("{$prefix}elementSiteId", $node->elementSiteId);
         $node->siteId = $request->getParam("{$prefix}siteId", $node->siteId);
         $node->navId = $request->getParam("{$prefix}navId", $node->navId);
+
+        // Also covers new nodes, and existing nodes being moved to another nav
+        $this->_requireManageNav($node->navId);
+
         $node->url = $request->getParam("{$prefix}url", $node->url);
         $node->type = $request->getParam("{$prefix}type", $node->type);
         $node->classes = $request->getParam("{$prefix}classes", $node->classes);
@@ -313,6 +349,17 @@ class NodesController extends Controller
         $node->setFieldValuesFromRequest('fields');
 
         return $node;
+    }
+
+    private function _requireManageNav($navId): void
+    {
+        $nav = $navId ? Navigation::$plugin->getNavs()->getNavById($navId) : null;
+
+        if (!$nav) {
+            throw new BadRequestHttpException('Invalid navigation ID.');
+        }
+
+        $this->requirePermission('navigation-manageNav:' . $nav->uid);
     }
 
 }
