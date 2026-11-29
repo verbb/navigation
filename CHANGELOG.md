@@ -3,11 +3,14 @@
 ## Unreleased
 
 ### Changed
+- Twig in node custom URLs, classes and custom attribute values now renders in a sandbox. Site and current user variables, common filters and `if`, `for` and `set` tags still work, while other Twig such as `craft.*` queries is no longer available and a value using it renders empty.
+- Require `verbb/base` 3.0.17 or later within 3.x.
 - Adding, editing, moving, duplicating and deleting nodes now requires the “Manage” permission for that navigation.
 - Saving a navigation’s settings now requires the “Edit navigation settings” permission for that navigation, or “Create navigations” for a new one. Reordering navigations requires “Create navigations”, and duplicating one also requires “Manage” for the source navigation.
 
 ### Fixed
 - Fixed a critical-severity missing authorization vulnerability affecting navigations and nodes.
+- Fixed a high-severity template injection vulnerability.
 - Fixed a helper class reference that could fail on case-sensitive filesystems.
 
 ## 3.0.23 - 2026-09-13

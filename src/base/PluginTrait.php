@@ -7,6 +7,7 @@ use verbb\navigation\services\Elements;
 use verbb\navigation\services\Navs;
 use verbb\navigation\services\Nodes;
 use verbb\navigation\services\NodeTypes;
+use verbb\navigation\services\Templates;
 
 use verbb\base\LogTrait;
 use verbb\base\helpers\Plugin;
@@ -23,7 +24,7 @@ trait PluginTrait
     // =========================================================================
 
     use LogTrait;
-    
+
 
     // Static Methods
     // =========================================================================
@@ -39,6 +40,7 @@ trait PluginTrait
                 'navs' => Navs::class,
                 'nodes' => Nodes::class,
                 'nodeTypes' => NodeTypes::class,
+                'templates' => Templates::class,
             ],
         ];
     }
@@ -70,6 +72,11 @@ trait PluginTrait
     public function getNodeTypes(): NodeTypes
     {
         return $this->get('nodeTypes');
+    }
+
+    public function getTemplates(): Templates
+    {
+        return $this->get('templates');
     }
 
 }
