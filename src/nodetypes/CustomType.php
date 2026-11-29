@@ -1,7 +1,6 @@
 <?php
 namespace verbb\navigation\nodetypes;
 
-use verbb\navigation\Navigation;
 use verbb\navigation\base\NodeType;
 
 use Craft;
@@ -58,7 +57,7 @@ class CustomType extends NodeType
         // Allow twig support
         if ($url && strstr($url, '{')) {
             $object = $this->_getObject();
-            $url = Navigation::$plugin->getTemplates()->renderNodeTemplate($url, $object);
+            $url = Craft::$app->getView()->renderObjectTemplate($url, $object);
         }
 
         return $url;

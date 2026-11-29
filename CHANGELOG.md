@@ -3,14 +3,11 @@
 ## Unreleased
 
 ### Changed
-- Twig in node custom URLs, classes and custom attribute values now renders in a sandbox. Site and current user variables, `currentUser.can()` and `currentUser.isInGroup()`, the `url()`, `siteUrl()` and `alias()` functions, common filters and `if`, `for` and `set` tags still work. Other Twig, such as `craft.*` or functions from other plugins, is no longer available, and a value that uses it renders empty and logs a warning. This includes global set values and `getenv()`. A custom URL can still start with an environment variable or alias, such as `$SHOP_URL/cart` or `@web/cart`. Move other logic into your templates instead, for example using `node.active` for active classes. To find affected nodes after updating, look for “Unable to render a Navigation node template” in your logs.
-- Require `verbb/base` 3.0.17 or later within 3.x.
 - Adding, editing, moving, duplicating and deleting nodes now requires the “Manage” permission for that navigation.
 - Saving a navigation’s settings now requires the “Edit navigation settings” permission for that navigation, or “Create navigations” for a new one. Reordering navigations requires “Create navigations”, and duplicating one also requires “Manage” for the source navigation.
 
 ### Fixed
 - Fixed a critical-severity missing authorization vulnerability affecting navigations and nodes.
-- Fixed a high-severity template injection vulnerability.
 - Fixed a helper class reference that could fail on case-sensitive filesystems.
 
 ## 3.0.23 - 2026-09-13

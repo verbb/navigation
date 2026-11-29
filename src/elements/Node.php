@@ -533,7 +533,7 @@ class Node extends Element
     {
         $object = $this->_getObject();
 
-        $classes = $this->classes ? Navigation::$plugin->getTemplates()->renderNodeTemplate($this->classes, $object) : null;
+        $classes = $this->classes ? Craft::$app->getView()->renderObjectTemplate($this->classes, $object) : null;
 
         $attributes = [
             'href' => $this->getUrl(),
@@ -546,7 +546,7 @@ class Node extends Element
             $key = $attribute['attribute'];
             $val = $attribute['value'];
 
-            $attributes[$key] = Navigation::$plugin->getTemplates()->renderNodeTemplate((string)$val, $object);
+            $attributes[$key] = Craft::$app->getView()->renderObjectTemplate($val, $object);
         }
 
         // Filter out any values
