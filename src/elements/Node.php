@@ -30,7 +30,7 @@ use craft\errors\UnsupportedSiteException;
 use craft\events\MoveElementEvent;
 use craft\fields\data\ColorData;
 use craft\helpers\App;
-use Craft\helpers\ArrayHelper;
+use craft\helpers\ArrayHelper;
 use craft\helpers\Cp;
 use craft\helpers\Db;
 use craft\helpers\Html;

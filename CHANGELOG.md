@@ -8,6 +8,7 @@
 
 ### Fixed
 - Fixed a critical-severity missing authorization vulnerability affecting navigations and nodes.
+- Fixed a helper class reference that could fail on case-sensitive filesystems.
 
 ## 3.0.23 - 2026-09-13
 
