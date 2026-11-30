@@ -6,7 +6,7 @@
 - Adding, editing, moving, deleting and clearing nodes now requires the “Manage” permission for that navigation.
 
 ### Fixed
-- Fixed a high-severity missing authorization vulnerability affecting nodes.
+- Fixed a high-severity missing authorization vulnerability affecting nodes. ([GHSA-682m-9p92-v9q7](https://github.com/verbb/navigation/security/advisories/GHSA-682m-9p92-v9q7))
 
 ## 1.4.33 - 2023-06-16
 
