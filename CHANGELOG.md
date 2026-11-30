@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.0.24 - 2026-11-30
 
 ### Changed
 - Adding, editing, moving, duplicating and deleting nodes now requires the “Manage” permission for that navigation.
