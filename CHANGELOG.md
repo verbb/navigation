@@ -7,7 +7,7 @@
 - Saving a navigation’s settings now requires the “Edit navigation settings” permission for that navigation, or “Create navigations” for a new one. Reordering navigations requires “Create navigations”, and duplicating one also requires “Manage” for the source navigation.
 
 ### Fixed
-- Fixed a high-severity missing authorization vulnerability affecting navigations and nodes.
+- Fixed a high-severity missing authorization vulnerability affecting navigations and nodes. ([GHSA-682m-9p92-v9q7](https://github.com/verbb/navigation/security/advisories/GHSA-682m-9p92-v9q7))
 - Fixed a helper class reference that could fail on case-sensitive filesystems.
 
 ## 3.0.23 - 2026-09-13
