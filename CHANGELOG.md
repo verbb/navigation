@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.34 - 2026-11-30
 
 ### Changed
 - Adding, editing, moving, deleting and clearing nodes now requires the “Manage” permission for that navigation.
