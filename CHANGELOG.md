@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.7 - 2026-11-30
 
 ### Changed
 - Adding, editing and deleting nodes now requires the “Manage” permission for that navigation.
