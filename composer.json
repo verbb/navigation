@@ -38,7 +38,7 @@
     "extra": {
         "name": "Navigation",
         "handle": "navigation",
-        "changelogUrl": "https://raw.githubusercontent.com/verbb/navigation/craft-5/CHANGELOG.md",
+        "changelogUrl": "https://raw.githubusercontent.com/verbb/navigation/3.x/CHANGELOG.md",
         "class": "verbb\\navigation\\Navigation"
     }
 }
