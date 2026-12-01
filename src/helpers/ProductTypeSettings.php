@@ -9,6 +9,7 @@ use craft\commerce\elements\Product as ProductElement;
 use craft\commerce\models\ProductType;
 use craft\commerce\Plugin as Commerce;
 use craft\elements\db\ElementQuery;
+use craft\elements\User;
 use craft\helpers\Component;
 use craft\helpers\Cp;
 use craft\helpers\Html;
@@ -55,6 +56,11 @@ class ProductTypeSettings
         }
 
         return Commerce::getInstance()->getProductTypes()->getProductTypeById($productTypeId);
+    }
+
+    public static function canViewProductType(User $user, ProductType $productType): bool
+    {
+        return self::_canViewProductType(Commerce::getInstance()->getProductTypes(), $user, $productType);
     }
 
     public static function getProductCondition(Node $node): ProductCondition
@@ -218,6 +224,21 @@ class ProductTypeSettings
         }
 
         return $productTypes->getEditableProductTypes();
+    }
+
+    /**
+     * Commerce 5.7 replaced `commerce-editProductType:{uid}` with separate View and Save products
+     * permissions and deprecated `hasPermission()`, which still checks the old name there, so only users
+     * with a leftover pre-5.7 grant would pass. Check View products on 5.7+, as the Entries source does
+     * for entries. `getViewableProductTypes()` arrived in the same release, so it marks 5.7 here too.
+     */
+    private static function _canViewProductType(object $productTypes, User $user, object $productType): bool
+    {
+        if (method_exists($productTypes, 'getViewableProductTypes')) {
+            return $user->can('commerce-viewProductType:' . $productType->uid);
+        }
+
+        return $productTypes->hasPermission($user, $productType, 'commerce-editProductType');
     }
 
 

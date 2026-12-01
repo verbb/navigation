@@ -27,7 +27,7 @@ class ProductTypeDynamicSource extends DynamicSource
 
         $source = ProductTypeSettings::getProductTypeFromNode($node);
 
-        return $source !== null && \craft\commerce\Plugin::getInstance()->getProductTypes()->hasPermission($user, $source, 'commerce-editProductType');
+        return $source !== null && ProductTypeSettings::canViewProductType($user, $source);
     }
 
     public static function handle(): string

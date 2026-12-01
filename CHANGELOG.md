@@ -8,6 +8,7 @@
 - Fixed a linked node whose custom field value no longer meets the field’s settings, such as text over a lowered character limit, stopping its entry from being trashed or restored, or staying disabled when the entry is saved back to a site.
 - Fixed the `invalidateNavigationCache` event firing a second time for the revision Craft saves alongside an entry.
 - Fixed cached menus not marking a linked entry’s node as current after a parent entry’s slug change moved the entry to a new URL.
+- Fixed users with the “View products” permission for a product type being unable to add or edit Products Dynamic nodes for it on Commerce 5.7 and later, and the deprecation warning those permission checks logged.
 
 ## 4.2.0 - 2026-11-29
 
