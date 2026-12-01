@@ -297,7 +297,9 @@ class Nodes extends Component
             }
 
             try {
-                $this->_saveLinkedNode($node);
+                // Bringing a link back with its returning element only restores its status, so a field
+                // value that no longer meets its settings mustn't leave it disabled.
+                $this->_saveLinkedNode($node, !$returnedToSite);
                 $dataById[$node->id] = $node->data;
             } catch (Throwable $e) {
                 // Linked-node synchronization is secondary to the source save. A
@@ -544,7 +546,9 @@ class Nodes extends Component
             $node->setEnabledForSite(true);
         }
 
-        $this->_saveLinkedNode($node);
+        // Only the status changes, so a value that no longer meets its field's settings mustn't block
+        // trashing or deleting the element. Handlers that cancel the save still stop it.
+        $this->_saveLinkedNode($node, false);
     }
 
     public function restoreNodeFromLinkedElement(NodeElement $node): void
@@ -554,7 +558,8 @@ class Nodes extends Component
         }
 
         $this->_applyLinkedElementRestoreState($node);
-        $this->_saveLinkedNode($node);
+        // Only the status changes back, so restoring the element isn't blocked by invalid field values.
+        $this->_saveLinkedNode($node, false);
     }
 
     public function onAfterSaveNode(ElementEvent $event): void
@@ -817,13 +822,13 @@ class Nodes extends Component
         $node->clearLinkedElementDisabledState();
     }
 
-    private function _saveLinkedNode(NodeElement $node): void
+    private function _saveLinkedNode(NodeElement $node, bool $runValidation = true): void
     {
         $key = spl_object_id($node);
         $this->_syncingLinkedNodes[$key] = true;
 
         try {
-            if (!Craft::$app->getElements()->saveElement($node, true, false)) {
+            if (!Craft::$app->getElements()->saveElement($node, $runValidation, false)) {
                 throw new UserException(Craft::t('navigation', 'Couldn’t save node.'));
             }
         } finally {

@@ -5,6 +5,7 @@
 ### Fixed
 - Fixed `node.getLink()` and `node.linkAttributes()` outputting a JSON array when passed a `rel`, `target`, `href` or custom attribute the node already has, such as `rel` on a link that opens in a new window. A passed `class` or `rel` is now added to the node’s own, and other attributes replace the node’s value.
 - Fixed nodes copied to another site with “Use elements from target site” keeping the source site’s title, and no longer following renames of the linked element on that site.
+- Fixed a linked node whose custom field value no longer meets the field’s settings, such as text over a lowered character limit, stopping its entry from being trashed or restored, or staying disabled when the entry is saved back to a site.
 
 ## 4.2.0 - 2026-11-29
 
