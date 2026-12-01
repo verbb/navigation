@@ -61,6 +61,7 @@ use yii\base\UserException;
 use yii\helpers\BaseHtml;
 use yii\validators\Validator;
 
+use Stringable;
 use Throwable;
 
 use Twig\Markup;
@@ -1059,7 +1060,13 @@ class Node extends Element
         $attributes = array_filter($attributes, $hasValue);
 
         if (is_array($extraAttributes)) {
-            $attributes = array_merge_recursive($attributes, array_filter($extraAttributes, $hasValue));
+            foreach (array_filter($extraAttributes, $hasValue) as $name => $value) {
+                // Passed classes and rel values add to the node's own, so a new window keeps `noopener`.
+                // Yii renders a rel list as JSON, so rel is always joined. Any other attribute replaces the node's value.
+                $attributes[$name] = ($name === 'class' && isset($attributes[$name])) || $name === 'rel'
+                    ? self::_mergeAttributeTokens($attributes[$name] ?? null, $value)
+                    : $value;
+            }
         }
 
         return Template::raw(BaseHtml::renderTagAttributes($attributes));
@@ -1976,6 +1983,25 @@ EOD;
         }
 
         $this->setEnabledForSite($map);
+    }
+
+    /**
+     * Joins two space-separated attribute values, such as classes or rel keywords, without repeats.
+     */
+    private static function _mergeAttributeTokens(mixed $current, mixed $extra): string
+    {
+        $tokens = [];
+
+        foreach ([$current, $extra] as $value) {
+            foreach (is_array($value) ? $value : [$value] as $part) {
+                // Twig capture blocks pass Markup objects, which render as their string.
+                if ((is_scalar($part) && !is_bool($part)) || $part instanceof Stringable) {
+                    array_push($tokens, ...preg_split('/\s+/', trim((string)$part), -1, PREG_SPLIT_NO_EMPTY));
+                }
+            }
+        }
+
+        return implode(' ', array_unique($tokens));
     }
 
     private function _hasEagerLoadedMenu(): bool

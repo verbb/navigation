@@ -245,7 +245,7 @@ Returns the complete HTML element for this node, using [getTag()](#gettag), [lin
 
 **Returns:** `Twig\Markup`
 
-**Arguments:** `extraAttributes` (`array|null`, default `null`), extra HTML attributes to merge in
+**Arguments:** `extraAttributes` (`array|null`, default `null`), extra HTML attributes. A passed `class` or `rel` is added to the node’s own, and other attributes replace the node’s value
 
 Returns the node’s HTML attributes as a ready-to-render string, for when you write the tag yourself. It includes `href`, `target`, `rel`, the node’s classes and its custom attributes. Read it as `node.linkAttributes` in Twig, as shown in [linkAttributes](#linkattributes).
 :::
@@ -299,7 +299,7 @@ Returns whether this is a Group / Column node, which shows a title without a lin
 }) }}>{{ node.title }}</a>
 ```
 
-Merges node classes, target, rel, and custom attributes with any extras you pass.
+Combines the node’s classes, target, rel and custom attributes with any extras you pass. A passed `class` or `rel` is added to the node’s own, so a link that opens in a new window keeps `rel="noopener"`. Any other passed attribute, such as `target` or `href`, replaces the node’s value.
 
 ## `customAttributes`
 

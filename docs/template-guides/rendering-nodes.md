@@ -110,7 +110,7 @@ When building links yourself, use [Node](/reference/node) helpers and active-sta
     {% nav node in nodes %}
         <li class="{{ node.getActive() ? 'is-active' }}{{ node.getCurrent() ? ' is-current' }}">
             <a {{ node.linkAttributes({
-                class: (node.isProjected ?? false) ? null : node.classes,
+                class: 'nav-link',
             }) }}>
                 {{- node.title -}}
             </a>

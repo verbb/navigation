@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Fixed `node.getLink()` and `node.linkAttributes()` outputting a JSON array when passed a `rel`, `target`, `href` or custom attribute the node already has, such as `rel` on a link that opens in a new window. A passed `class` or `rel` is now added to the node’s own, and other attributes replace the node’s value.
+
 ## 4.2.0 - 2026-11-29
 
 ### Changed
