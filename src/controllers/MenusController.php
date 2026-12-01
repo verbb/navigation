@@ -20,6 +20,7 @@ use verbb\navigation\models\MenuSiteSettings;
 use verbb\navigation\models\Settings;
 
 use Craft;
+use craft\base\ElementContainerFieldInterface;
 use craft\base\Field;
 use craft\helpers\ArrayHelper;
 use craft\helpers\Cp;
@@ -437,15 +438,34 @@ class MenusController extends Controller
                 $copies[$source->id] = $copy;
             }
 
+            // Nested-element fields (Matrix, Content Block, Addresses) can't be copied by value, because the copy would
+            // become a second owner of the source's nested elements. Craft duplicates them instead, for all sites at once.
+            $nestedContentDuplicated = false;
+
             foreach ($nav->getSiteIds() as $siteId) {
                 $source = Menu::find()->id($nav->id)->siteId($siteId)->status(null)->one();
                 $target = Menu::find()->id($newNav->id)->siteId($siteId)->status(null)->one();
 
                 if ($source && $target) {
-                    $target->setFieldValues($source->getFieldValues());
+                    $containerFields = array_filter($target->getFieldLayout()?->getCustomFields() ?? [], fn($field) => $field instanceof ElementContainerFieldInterface);
+                    $containerHandles = array_map(fn($field) => $field->handle, $containerFields);
+                    $target->setFieldValues(array_diff_key($source->getFieldValues(), array_flip($containerHandles)));
 
                     if (!Craft::$app->getElements()->saveElement($target)) {
                         throw new RuntimeException('Unable to duplicate menu content.');
+                    }
+
+                    if (!$nestedContentDuplicated) {
+                        // `saveElement()` ignores `duplicateOf`, so run the fields' propagation hook the way
+                        // `Elements::duplicateElement()` does. It also covers the menu's other sites.
+                        $target->duplicateOf = $source;
+
+                        foreach ($containerFields as $field) {
+                            $field->afterElementPropagate($target, false);
+                        }
+
+                        $target->duplicateOf = null;
+                        $nestedContentDuplicated = true;
                     }
                 }
             }
