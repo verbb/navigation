@@ -2,7 +2,9 @@
 namespace verbb\navigation\integrations;
 
 use verbb\navigation\Navigation;
+use verbb\navigation\base\ElementNodeType;
 use verbb\navigation\elements\Node;
+use verbb\navigation\helpers\NodeTypeHelper;
 
 use Craft;
 use craft\db\Query;
@@ -133,7 +135,16 @@ class NodeFeedMeElement extends Element
             ->select(['elements.id', 'elements_sites.elementId', 'elements_sites.title', 'elements_sites.slug', 'elements_sites.uri', 'elements_sites.content'])
             ->from(['{{%elements}} elements'])
             ->innerJoin('{{%elements_sites}} elements_sites', '[[elements_sites.elementId]] = [[elements.id]]')
-            ->andWhere(['dateDeleted' => null]);
+            ->andWhere(['dateDeleted' => null])
+            // Nodes link canonical elements, never another element's draft or revision.
+            ->andWhere(['elements.draftId' => null, 'elements.revisionId' => null]);
+
+        // A title or slug can be shared across element types, so match the type this node links to.
+        $elementType = $this->_linkedElementType($feedData);
+
+        if ($elementType) {
+            $query->andWhere(['elements.type' => $elementType]);
+        }
 
         // IDs are element attributes, not keys in Craft's custom-field content.
         if (in_array($match, ['id', 'title', 'slug', 'uri'], true)) {
@@ -197,6 +208,24 @@ class NodeFeedMeElement extends Element
 
     // Private Methods
     // =========================================================================
+
+    /**
+     * Feed Me parses every attribute before it sets any, so the node's type comes from the feed item's own
+     * mapping. Without a mapped type, an existing node keeps its type. When neither names an element node
+     * type, matching stays open to any element type, as it was before.
+     */
+    private function _linkedElementType($feedData): ?string
+    {
+        $typeInfo = Hash::get($this->feed->fieldMapping ?? [], 'type');
+        $type = $typeInfo ? $this->fetchSimpleValue($feedData, $typeInfo) : null;
+        $type = NodeTypeHelper::resolveTypeClass(is_string($type) && $type !== '' ? $type : $this->element?->type);
+
+        if (!$type || !is_subclass_of($type, ElementNodeType::class)) {
+            return null;
+        }
+
+        return $type::getElementType();
+    }
 
     private function _processNestedNode($event): void
     {

@@ -13,6 +13,7 @@
 - Fixed URL suffixes that start with `?` producing broken links when the node’s URL already has a query string, such as a Custom URL with a query, when Craft shows `index.php` in URLs, or in Live Preview.
 - Fixed `nodeUri` including `?p=` for linked nodes when Craft shows `index.php` in URLs.
 - Fixed uncached GraphQL requests running a database query for every menu, including for schemas without access to Navigation.
+- Fixed Feed Me imports linking nodes to an element of a different type, or to a draft or revision, when matching the element by slug or title.
 
 ## 4.2.0 - 2026-11-29
 
