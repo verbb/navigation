@@ -389,6 +389,21 @@ class NodeQuery extends ElementQuery
 
     protected function beforePrepare(): bool
     {
+        // Scope the structure join to the menu's structure, like EntryQuery does for sections.
+        if (!isset($this->structureId) && $this->withStructure !== false) {
+            $menu = null;
+
+            if (is_string($this->handle) && $this->handle !== '' && !str_contains($this->handle, '*')) {
+                $menu = Navigation::$plugin->getMenus()->getMenuByHandle($this->handle);
+            } elseif (is_scalar($this->menuId) && ctype_digit((string)$this->menuId)) {
+                $menu = Navigation::$plugin->getMenus()->getMenuById((int)$this->menuId);
+            }
+
+            if ($menu?->structureId) {
+                $this->structureId = $menu->structureId;
+            }
+        }
+
         $this->joinElementTable('navigation_nodes');
         $this->subQuery->innerJoin('{{%navigation_menus}} navigation_menus', '[[navigation_nodes.menuId]] = [[navigation_menus.id]]');
 
