@@ -1237,7 +1237,9 @@ class Nodes extends Component
 
     private function _invalidateProjectedContentCache(\craft\base\ElementInterface $element): void
     {
-        if ($element instanceof NodeElement || $element->getIsDraft()) {
+        // Drafts and revisions never appear in menus. A revision is saved alongside the canonical
+        // save, which already invalidated these tags.
+        if ($element instanceof NodeElement || $element->getIsDraft() || $element->getIsRevision()) {
             return;
         }
 
