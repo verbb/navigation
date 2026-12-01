@@ -988,20 +988,24 @@ class Nodes extends Component
             $previousSkipped = $skippedLinkedElementRemapCount;
 
             try {
-                $duplicate = $elementsService->duplicateElement($element, ['siteId' => $targetSiteId]);
+                [$linkedElementSiteId, $remapped] = $this->_copyLinkedElementSite($element, $targetSiteId, $remapLinkedElements);
+
+                $duplicate = $elementsService->duplicateElement(
+                    $element,
+                    $this->_copyNodeToSiteAttributes($element, $targetSiteId, $linkedElementSiteId ?: $targetSiteId),
+                );
 
                 if (!$duplicate instanceof NodeElement) {
                     throw new UserException('Could not copy node.');
                 }
 
-                $this->_copyNodeSiteSettings(
-                    $element,
-                    $duplicate,
-                    $targetSiteId,
-                    $remapLinkedElements,
-                    $remappedLinkedElementCount,
-                    $skippedLinkedElementRemapCount,
-                );
+                if ($remapped === true) {
+                    $remappedLinkedElementCount++;
+                } elseif ($remapped === false) {
+                    $skippedLinkedElementRemapCount++;
+                }
+
+                $this->_copyNodeSiteSettings($element, $duplicate, $targetSiteId, $linkedElementSiteId, $remapLinkedElements);
 
                 $nav = Navigation::$plugin->getMenus()->getMenuById($element->menuId);
                 $structureId = (int)$nav->structureId;
@@ -1063,39 +1067,86 @@ class Nodes extends Component
         }
     }
 
+    /**
+     * The site whose element a copy links to, as stored in its site settings, and whether remapping
+     * to the target site succeeded (`null` when it wasn't attempted). Without a stored site, a node
+     * links to its own site's element, so the copy links to the target site's.
+     *
+     * @return array{0: ?int, 1: ?bool}
+     */
+    private function _copyLinkedElementSite(NodeElement $source, int $targetSiteId, bool $remapLinkedElements): array
+    {
+        $storedSiteId = Navigation::$plugin->getNodeSites()->getSettings($source->id, $source->siteId)?->linkedElementSiteId;
+        $nodeType = $source->nodeType();
+
+        if (!$remapLinkedElements || !$storedSiteId || !$source->elementId || !$source->isElement() || !$nodeType instanceof ElementNodeType) {
+            return [$storedSiteId, null];
+        }
+
+        $targetElement = Craft::$app->getElements()->getElementById($source->elementId, $nodeType::getElementType(), $targetSiteId);
+
+        return $targetElement ? [$targetSiteId, true] : [$storedSiteId, false];
+    }
+
+    /**
+     * A copy that links to a different site's element than its source mirrors that element's title,
+     * as propagation does, so it keeps syncing. Titles an editor typed are kept.
+     */
+    private function _copyNodeToSiteAttributes(NodeElement $source, int $targetSiteId, int $linkedElementSiteId): array
+    {
+        $attributes = ['siteId' => $targetSiteId];
+
+        if ((int)$linkedElementSiteId === (int)$source->getElementSiteId()) {
+            return $attributes;
+        }
+
+        // Link the copy before it's saved, so the copy, any sites it propagates to and its stored
+        // settings agree with the title it gets here.
+        if ($source->elementId && $source->isElement()) {
+            $attributes['elementSiteId'] = $linkedElementSiteId;
+        }
+
+        $title = $this->_copyMirroredTitle($source, $linkedElementSiteId);
+
+        if ($title !== null) {
+            $attributes['title'] = $title;
+        }
+
+        return $attributes;
+    }
+
+    /**
+     * The title of the element a copy links to on the given site, when the source's title still mirrors
+     * its own element. `null` keeps the source's title.
+     */
+    private function _copyMirroredTitle(NodeElement $source, int $linkedElementSiteId): ?string
+    {
+        $nodeType = $source->nodeType();
+
+        // Compare with the source's own element, so only an authored title is kept. Without that
+        // element there's nothing to compare with, so the title is treated as authored.
+        if (!$source->elementId || !$source->isElement() || !$nodeType instanceof ElementNodeType
+            || !$source->getElement() || $source->hasOverriddenTitle()) {
+            return null;
+        }
+
+        $element = Craft::$app->getElements()->getElementById($source->elementId, $nodeType::getElementType(), $linkedElementSiteId);
+        $title = $element ? (string)$element->title : '';
+
+        return $title !== '' ? $title : null;
+    }
+
     private function _copyNodeSiteSettings(
         NodeElement $source,
         NodeElement $duplicate,
         int $targetSiteId,
+        ?int $linkedElementSiteId,
         bool $remapLinkedElements,
-        int &$remappedLinkedElementCount,
-        int &$skippedLinkedElementRemapCount,
     ): void {
         $sourceSettings = Navigation::$plugin->getNodeSites()->getSettings($source->id, $source->siteId);
 
         if (!$sourceSettings) {
             return;
-        }
-
-        $linkedElementSiteId = $sourceSettings->linkedElementSiteId;
-
-        if ($remapLinkedElements && $source->elementId && $source->isElement() && $linkedElementSiteId) {
-            $nodeType = $source->nodeType();
-
-            if ($nodeType instanceof ElementNodeType) {
-                $targetElement = Craft::$app->getElements()->getElementById(
-                    $source->elementId,
-                    $nodeType::getElementType(),
-                    $targetSiteId,
-                );
-
-                if ($targetElement) {
-                    $linkedElementSiteId = $targetSiteId;
-                    $remappedLinkedElementCount++;
-                } else {
-                    $skippedLinkedElementRemapCount++;
-                }
-            }
         }
 
         $targetSettings = new NodeSiteSettings([
@@ -1126,6 +1177,21 @@ class Nodes extends Component
 
         if (!Navigation::$plugin->getNodeSites()->saveSettings($targetSettings)) {
             throw new UserException('Could not save copied node site settings.');
+        }
+
+        // A handler can link the copy to another site's element. Give it that element's title instead,
+        // or the source's title if that's the source's own element, so the copy keeps syncing.
+        $finalSiteId = (int)($targetSettings->linkedElementSiteId ?: $targetSiteId);
+
+        if ($finalSiteId !== (int)($linkedElementSiteId ?: $targetSiteId) && $source->isElement() && !$source->hasOverriddenTitle()) {
+            $duplicate->setElementSiteId($finalSiteId);
+            $duplicate->title = $finalSiteId === (int)$source->getElementSiteId()
+                ? $source->title
+                : ($this->_copyMirroredTitle($source, $finalSiteId) ?? $duplicate->title);
+
+            if (!Craft::$app->getElements()->saveElement($duplicate, false, false)) {
+                throw new UserException('Could not save copied node.');
+            }
         }
     }
 
