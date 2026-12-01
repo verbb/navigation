@@ -7,6 +7,10 @@ use craft\mcp\elements\ElementAdapterRegistry;
 use craft\mcp\events\ElementSerializing;
 use craft\mcp\serializers\ElementSerializer;
 use Mcp\Exception\ToolCallException;
+use Mcp\Schema\Request\CallToolRequest;
+use Mcp\Server\RequestContext;
+use Mcp\Server\Session\InMemorySessionStore;
+use Mcp\Server\Session\Session;
 use Tests\Support\Fixtures\NavigationFixtureFactory as F;
 use verbb\navigation\elements\Node;
 use verbb\navigation\integrations\NodeMcpAdapter;
@@ -158,15 +162,18 @@ it('keeps mutation tools out of read-only and public capability discovery', func
     try {
         $mcp->tokenScopes = [\craft\services\Mcp::SCOPE_READ];
         $tools = $discovery->discover(CRAFT_BASE_PATH, [])->getTools();
-        expect($tools)->toHaveKeys(['navigation.menus.list', 'navigation.menus.tree'])
-            ->not->toHaveKey('navigation.nodes.move');
+        expect($tools)->toHaveKeys(['navigation_menus_list', 'navigation_menus_tree'])
+            ->not->toHaveKey('navigation_nodes_move');
         $mcp->tokenScopes = [\craft\services\Mcp::SCOPE_WRITE];
         $tools = $discovery->discover(CRAFT_BASE_PATH, [])->getTools();
-        expect($tools)->toHaveKey('navigation.nodes.move');
-        $move = $tools['navigation.nodes.move']->tool;
+        expect($tools)->toHaveKey('navigation_nodes_move');
+        // Claude and OpenAI clients reject dots in tool names, so follow Craft's snake_case convention.
+        $names = array_values(array_filter(array_keys($tools), fn($name) => str_starts_with($name, 'navigation')));
+        expect($names)->toHaveCount(3)->each->toMatch('/^navigation_[a-z0-9_]{1,53}$/');
+        $move = $tools['navigation_nodes_move']->tool;
         expect($move->inputSchema['properties']['operation']['enum'])->toBe(['before', 'after', 'prepend', 'append']);
         $public = $discovery->discoverPublic(CRAFT_BASE_PATH, [])->getTools();
-        expect($public)->not->toHaveKeys(['navigation.menus.list', 'navigation.menus.tree', 'navigation.nodes.move']);
+        expect($public)->not->toHaveKeys(['navigation_menus_list', 'navigation_menus_tree', 'navigation_nodes_move']);
     } finally {
         $mcp->tokenScopes = $original;
     }
@@ -205,7 +212,10 @@ it('lists persisted dynamic nodes through a front-end MCP endpoint without proje
     $dynamic = F::dynamicSectionNode($menu, $section);
     \Tests\Support\WebRequestSimulator::withAbsoluteUrl('https://boundary.invalid/mcp', function() use ($menu, $dynamic) {
         $tools = Craft::$app->get('mcp')->getCapabilityContainer()->get(\craft\mcp\capabilities\Elements::class);
-        $result = $tools->list('navigation-nodes', ['menuId' => $menu->id, 'limit' => 1]);
+        // Craft 5.12.4 passes the MCP request context to tools that read their raw arguments.
+        $arguments = ['type' => 'navigation-nodes', 'criteria' => ['menuId' => $menu->id, 'limit' => 1]];
+        $context = new RequestContext(new Session(new InMemorySessionStore()), new CallToolRequest('elements_list', $arguments));
+        $result = $tools->list($context, ...$arguments);
         expect(array_column($result->structuredContent['elements'], 'id'))->toBe([$dynamic->id])
             ->and($result->structuredContent['nextOffset'])->toBeNull();
     });

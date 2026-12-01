@@ -21,7 +21,7 @@ use Mcp\Schema\ToolAnnotations;
 
 /**
  * Navigation tools for Craft's MCP server (Craft 5.12+). Nodes themselves are read and written through
- * the `elements.*` tools via NodeMcpAdapter.
+ * the `elements_*` tools via NodeMcpAdapter.
  */
 class NodeMcpTools
 {
@@ -35,7 +35,7 @@ class NodeMcpTools
     }
 
     #[McpTool(
-        name: 'navigation.menus.list',
+        name: 'navigation_menus_list',
         description: 'Lists Navigation menus the user can manage, with the IDs and handles node tools take.',
         annotations: new ToolAnnotations(readOnlyHint: true),
     )]
@@ -69,7 +69,7 @@ class NodeMcpTools
     }
 
     #[McpTool(
-        name: 'navigation.menus.tree',
+        name: 'navigation_menus_tree',
         description: 'Returns a menu as a nested tree of nodes, including disabled nodes and dynamic nodes’ projected children, in one call.',
         annotations: new ToolAnnotations(readOnlyHint: true),
     )]
@@ -110,7 +110,7 @@ class NodeMcpTools
     }
 
     #[McpTool(
-        name: 'navigation.nodes.move',
+        name: 'navigation_nodes_move',
         description: 'Moves a Navigation node within its menu: before or after a sibling, or to the start or end of a parent or the top level.',
         annotations: new ToolAnnotations(destructiveHint: true),
     )]

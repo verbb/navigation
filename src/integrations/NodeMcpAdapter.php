@@ -15,7 +15,7 @@ use craft\mcp\ElementQueryCriteria;
 use Mcp\Exception\ToolCallException;
 
 /**
- * Exposes menu nodes through Craft's `elements.*` MCP tools (Craft 5.12+).
+ * Exposes menu nodes through Craft's `elements_*` MCP tools (Craft 5.12+).
  */
 class NodeMcpAdapter extends BaseElementAdapter
 {
@@ -118,7 +118,7 @@ class NodeMcpAdapter extends BaseElementAdapter
     {
         return [
             'Nodes linking to an element (such as verbb\\navigation\\nodetypes\\Entry) take linkedElementId. Custom nodes take url.',
-            'parentId nests a new node under another node in the same menu. Use navigation.nodes.move to move existing nodes; structures.move-element only moves entries.',
+            'parentId nests a new node under another node in the same menu. Use navigation_nodes_move to move existing nodes; structures_move_element only moves entries.',
             'Saves go live immediately. They do not go through the menu builder’s staged changes.',
         ];
     }
@@ -132,7 +132,7 @@ class NodeMcpAdapter extends BaseElementAdapter
     {
         // Reparenting carries descendants, so it needs the move tool’s subtree authorization.
         if ($element->id !== null && array_key_exists('parentId', $attributes)) {
-            throw new ToolCallException('Use navigation.nodes.move to move an existing node.');
+            throw new ToolCallException('Use navigation_nodes_move to move an existing node.');
         }
 
         if (isset($attributes['menuHandle'])) {
