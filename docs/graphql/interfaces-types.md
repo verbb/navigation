@@ -31,7 +31,7 @@ The extra CSS classes an editor gave this node, as a space-separated string. It�
 
 **Type:** `[NodeCustomAttribute]`
 
-The extra HTML attributes an editor gave this node, each as a [NodeCustomAttribute](#the-nodecustomattribute-type) with an `attribute` name and a `value`. It’s an empty list when none are set.
+The extra HTML attributes an editor gave this node, each as a [NodeCustomAttribute](#the-nodecustomattribute-type) with an `attribute` name and a `value`. It’s an empty list when none are set. Values are returned exactly as entered, without the filtering Navigation’s Twig helpers apply, so filter attribute names before rendering them. See [Queries](/graphql/queries) for the allowlist.
 :::
 
 ::: reference

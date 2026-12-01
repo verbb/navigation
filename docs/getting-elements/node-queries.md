@@ -256,6 +256,8 @@ This can be combined with [descendantDist](#descendantdist) if you want to limit
 
 Narrows the query results to nodes linked to the element with the given ID, such as every node that links to a particular entry. It's useful for finding where an entry appears in your menus.
 
+With `.all()`, the nodes' `children` are empty, because a filtered query builds its hierarchy from the nodes it returns. To read a node's children, fetch one node from its menu, such as `craft.navigation.nodes('mainMenu').elementId(entry.id).one()`, which loads the menu's hierarchy for that node.
+
 | Value | Fetches nodes… |
 | --- | --- |
 | `1` | linked to the element with an ID of 1. |

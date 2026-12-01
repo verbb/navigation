@@ -161,6 +161,10 @@ To render links with their own attributes, request the node’s settings along w
 }
 ```
 
+::: warning
+`customAttributes` returns each row exactly as the editor entered it. Navigation’s Twig helpers, such as `render()` and `node.link`, only output `data-*` and `aria-*` attributes plus `accesskey`, `class`, `dir`, `id`, `lang`, `rel`, `role`, `tabindex` and `title`, and drop anything else, including `on…` event handlers, `style` and `href`. GraphQL doesn’t filter them. Anyone who can edit the menu can add these rows, so if your front end turns them into HTML attributes, apply the same allowlist.
+:::
+
 Nodes from a Dynamic node are generated when the menu is read and return as the `ProjectedNavigationNode` type, with `isProjected` set to `true`. Use `__typename` or `isProjected` to tell them apart from saved nodes.
 
 ```graphql

@@ -1,6 +1,6 @@
 # Choosing Between Render(), Nodes(), and Tree()
 
-Navigation offers three front-end output paths. They share the same read pipeline and caching rules — the choice is about **output shape**, not raw speed.
+Navigation offers three front-end output paths. They share the same read pipeline — the choice is about **output shape**, not raw speed. The [performance note](#performance-note) covers how each uses the tree cache.
 
 ## At a Glance
 
@@ -85,4 +85,4 @@ Use the same menu handle; cache and invalidation apply per API call.
 
 ## Performance Note
 
-On typical front-end reads, all three use the same cached tree when eligible. Adding `withLinkedElements()` or `withMenu()` on `nodes()` opts out of tree caching for that query. See [The Complete Guide to Navigation Performance](/user-guides/performance/the-complete-guide-to-navigation-performance).
+On typical front-end reads, `nodes()` and `tree()` use the cached tree when eligible. `render()` loads linked elements with the menu, so it reads the menu from the database each time; the extra cost is a few queries and doesn't grow with the menu’s size. Adding `withLinkedElements()` or `withMenu()` on `nodes()` opts out of tree caching for that query in the same way. See [The Complete Guide to Navigation Performance](/user-guides/performance/the-complete-guide-to-navigation-performance).

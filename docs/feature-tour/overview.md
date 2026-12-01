@@ -28,6 +28,8 @@ When a node links to a Craft element (entry, category, etc.), the node **title**
 
 If the linked element is soft-deleted, the node is disabled automatically and restored when the element is restored. See [Events — Linked-element lifecycle](/developers/events).
 
+The sync follows the element’s **enabled** setting, not its post date or expiry date. A node linked to an entry that is pending (posting in the future) or expired stays enabled and appears in the menu with that entry’s URL. Disable the node until the entry is live, and after it expires.
+
 ## Multisite
 
 Enable a menu on the sites where it should appear. Switch sites in the builder when a link needs a different destination or suffix in another locale. **Navigation → Settings** controls whether menus are automatically enabled on newly created sites. See [Multisite Menus](/user-guides/configuration/multisite-menus) for propagation and title translation choices.

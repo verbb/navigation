@@ -40,7 +40,8 @@ Create `templates/_partials/blog-menu.twig` with this code and include it in you
 {% set nodes = craft.navigation.nodes('mainMenu').all() %}
 
 {% for node in nodes %}
-    {% if node.type == 'verbb\\navigation\\nodetypes\\Dynamic' %}
+    {# The list also holds the projected children, which have no type. #}
+    {% if not (node.isProjected ?? false) and node.type == 'verbb\\navigation\\nodetypes\\Dynamic' %}
         <ul class="blog-list">
             {% for child in node.children %}
                 <li>
