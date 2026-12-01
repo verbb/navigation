@@ -14,6 +14,7 @@
 - Fixed `nodeUri` including `?p=` for linked nodes when Craft shows `index.php` in URLs.
 - Fixed uncached GraphQL requests running a database query for every menu, including for schemas without access to Navigation.
 - Fixed Feed Me imports linking nodes to an element of a different type, or to a draft or revision, when matching the element by slug or title.
+- Fixed a module that references Navigation 3 class names, such as `verbb\navigation\services\Navs`, in its `init()` causing a fatal error. These names are aliases of their Navigation 4 replacements, and event handlers registered on them still don’t fire.
 
 ## 4.2.0 - 2026-11-29
 
