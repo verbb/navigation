@@ -27,6 +27,7 @@ class MenuQuery extends Query
         }
 
         $queries = [];
+        $navs = [];
 
         foreach (Navigation::$plugin->getMenus()->getAllMenus() as $nav) {
             // Match MenuGenerator: only expose menus the active schema may read.
@@ -34,7 +35,15 @@ class MenuQuery extends Query
                 continue;
             }
 
-            $menu = Menu::find()->id($nav->id)->status(null)->one();
+            $navs[] = $nav;
+        }
+
+        // Craft builds the schema on every uncached GraphQL request, so load the menus' elements
+        // in one query rather than one per menu.
+        $menus = $navs ? Menu::find()->id(array_column($navs, 'id'))->status(null)->indexBy('id')->all() : [];
+
+        foreach ($navs as $nav) {
+            $menu = $menus[$nav->id] ?? null;
 
             if (!$menu) {
                 continue;

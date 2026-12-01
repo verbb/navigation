@@ -23,17 +23,28 @@ class MenuGenerator extends Generator implements GeneratorInterface, SingleGener
     public static function generateTypes(mixed $context = null): array
     {
         $gqlTypes = [];
+        $navs = [];
 
+        // Craft builds the schema on every uncached GraphQL request, so check scope from the menu
+        // settings first and load only the menus the schema can see. The settings UID is the
+        // `navigation_menus` UID the element's scope uses.
         foreach (Navigation::$plugin->getMenus()->getAllMenus() as $nav) {
-            $menu = Menu::find()->id($nav->id)->status(null)->one();
+            $requiredContexts = Menu::gqlScopesByContext($nav);
 
-            if (!$menu) {
+            if (!NavigationGqlHelper::isSchemaAwareOf($requiredContexts) && !NavigationGqlHelper::canSchema('navigationMenus.all') && !NavigationGqlHelper::canSchema('navigationNavs.all')) {
                 continue;
             }
 
-            $requiredContexts = Menu::gqlScopesByContext($menu);
+            $navs[] = $nav;
+        }
 
-            if (!NavigationGqlHelper::isSchemaAwareOf($requiredContexts) && !NavigationGqlHelper::canSchema('navigationMenus.all') && !NavigationGqlHelper::canSchema('navigationNavs.all')) {
+        // Load those menus' elements in one query rather than one per menu.
+        $menus = $navs ? Menu::find()->id(array_column($navs, 'id'))->status(null)->indexBy('id')->all() : [];
+
+        foreach ($navs as $nav) {
+            $menu = $menus[$nav->id] ?? null;
+
+            if (!$menu) {
                 continue;
             }
 

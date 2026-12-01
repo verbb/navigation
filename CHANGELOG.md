@@ -12,6 +12,7 @@
 - Fixed users with the “View products” permission for a product type being unable to add or edit Products Dynamic nodes for it on Commerce 5.7 and later, and the deprecation warning those permission checks logged.
 - Fixed URL suffixes that start with `?` producing broken links when the node’s URL already has a query string, such as a Custom URL with a query, when Craft shows `index.php` in URLs, or in Live Preview.
 - Fixed `nodeUri` including `?p=` for linked nodes when Craft shows `index.php` in URLs.
+- Fixed uncached GraphQL requests running a database query for every menu, including for schemas without access to Navigation.
 
 ## 4.2.0 - 2026-11-29
 
