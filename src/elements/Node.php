@@ -1012,7 +1012,9 @@ class Node extends Element
         $url = $this->getUrl();
 
         if ($url !== null && $url !== '') {
-            return str_replace(UrlHelper::siteUrl('', null, null, $this->siteId), '', $url);
+            $uri = str_replace(UrlHelper::siteUrl('', null, null, $this->siteId), '', $url);
+
+            return $this->_uriFromPathParam($uri);
         }
 
         return '';
@@ -2057,6 +2059,42 @@ EOD;
         } elseif ($prev instanceof self) {
             $prev->setNext(false);
         }
+    }
+
+    /**
+     * Without pretty URLs, Craft's site URL ends in the script name and the path is passed as the
+     * `pathParam` query parameter, so removing the site URL leaves `?p=news/my-article` rather than
+     * the URI. This returns the URI in the form pretty URLs give, keeping anything after it, such as
+     * a URL suffix, as its query string or fragment.
+     */
+    private function _uriFromPathParam(string $uri): string
+    {
+        $generalConfig = Craft::$app->getConfig()->getGeneral();
+        $pathParam = $generalConfig->pathParam;
+
+        // The same condition `UrlHelper` uses to put the path in a query parameter.
+        if ($generalConfig->omitScriptNameInUrls || $generalConfig->usePathInfo || !$pathParam) {
+            return $uri;
+        }
+
+        $prefix = '?' . $pathParam . '=';
+
+        if (!str_starts_with($uri, $prefix)) {
+            return $uri;
+        }
+
+        $uri = substr($uri, strlen($prefix));
+
+        // Craft encodes the path value, slashes aside, so it ends at the next `&`, `?` or `#`.
+        $length = strcspn($uri, '&?#');
+        $path = urldecode(substr($uri, 0, $length));
+        $rest = substr($uri, $length);
+
+        if (str_starts_with($rest, '&')) {
+            $rest = '?' . substr($rest, 1);
+        }
+
+        return $path . $rest;
     }
 
     private function _getObject(): array
