@@ -44,6 +44,7 @@ class Nodes extends Component
     private array $_linkedElementSaveState = [];
     private array $_nodesPendingHardDelete = [];
     private array $_syncingLinkedNodes = [];
+    private array $_urisBeforeUpdate = [];
 
 
     // Public Methods
@@ -428,6 +429,72 @@ class Nodes extends Component
                     'exception' => $e,
                 ], __METHOD__);
             }
+        }
+    }
+
+    public function onBeforeUpdateSlugAndUri(ElementEvent $event): void
+    {
+        $element = $event->element;
+
+        // Craft updates descendants' URIs in the database without saving them after a parent's slug
+        // changes. It also does this for every child of a structure entry on each save, mostly without
+        // changing anything, so note the stored URI of linked elements to compare with afterwards.
+        if ($element instanceof NodeElement || !$element->id || $element->getIsDraft() || $element->getIsRevision()
+            || !$this->_linkedNodeTypeValues($element)
+            || !(new Query())->from('{{%navigation_nodes}}')->where(['elementId' => $element->id])->exists()) {
+            return;
+        }
+
+        $row = (new Query())
+            ->select(['uri'])
+            ->from(Table::ELEMENTS_SITES)
+            ->where(['elementId' => $element->id, 'siteId' => $element->siteId])
+            ->one();
+
+        $this->_urisBeforeUpdate[$element->id . ':' . $element->siteId] = $row['uri'] ?? null;
+    }
+
+    public function onUpdateSlugAndUri(ElementEvent $event): void
+    {
+        $element = $event->element;
+        $key = $element->id . ':' . $element->siteId;
+
+        if (!array_key_exists($key, $this->_urisBeforeUpdate)) {
+            return;
+        }
+
+        $uriBefore = $this->_urisBeforeUpdate[$key];
+        unset($this->_urisBeforeUpdate[$key]);
+
+        // Cached menus keep each linked node's element URI to find the current page, so clear the
+        // menus that link to this element when its URI changed.
+        if ($uriBefore === $element->uri) {
+            return;
+        }
+
+        $nodes = NodeElement::find()
+            ->elementId($element->id)
+            ->status(null)
+            ->type($this->_linkedNodeTypeValues($element))
+            ->site('*')
+            ->all();
+
+        $cleared = [];
+
+        foreach ($nodes as $node) {
+            if ($node->getElementSiteId() !== (int)$element->siteId) {
+                continue;
+            }
+
+            $menu = Navigation::$plugin->getMenus()->getMenuById($node->menuId);
+            $key = $node->menuId . ':' . $node->siteId;
+
+            if (!$menu || isset($cleared[$key])) {
+                continue;
+            }
+
+            $cleared[$key] = true;
+            Navigation::$plugin->getNavigationCache()->invalidateMenuSite($menu->uid, (int)$node->siteId);
         }
     }
 

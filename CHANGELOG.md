@@ -7,6 +7,7 @@
 - Fixed nodes copied to another site with “Use elements from target site” keeping the source site’s title, and no longer following renames of the linked element on that site.
 - Fixed a linked node whose custom field value no longer meets the field’s settings, such as text over a lowered character limit, stopping its entry from being trashed or restored, or staying disabled when the entry is saved back to a site.
 - Fixed the `invalidateNavigationCache` event firing a second time for the revision Craft saves alongside an entry.
+- Fixed cached menus not marking a linked entry’s node as current after a parent entry’s slug change moved the entry to a new URL.
 
 ## 4.2.0 - 2026-11-29
 
