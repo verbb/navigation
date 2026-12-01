@@ -931,7 +931,17 @@ class Node extends Element
         }
 
         if ($this->urlSuffix && $includeSuffix) {
-            $url .= $this->urlSuffix;
+            $suffix = $this->urlSuffix;
+
+            // A suffix can be a query string, such as `?ref=nav`. Craft's `?p=` URLs without pretty
+            // URLs and its preview token already give the URL a query, where a second `?` would end
+            // up in the last parameter's value. Join it with `&` instead. URLs that already have a
+            // fragment are left as they were.
+            if (str_starts_with($suffix, '?') && $url !== null && str_contains($url, '?') && !str_contains($url, '#')) {
+                $suffix = '&' . substr($suffix, 1);
+            }
+
+            $url .= $suffix;
         }
 
         return NodeOutputSafety::sanitizeUrl($url);
