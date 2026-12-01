@@ -7,6 +7,7 @@
 - Fixed `node.getLink()` and `node.linkAttributes()` outputting a JSON array when passed a `rel`, `target`, `href` or custom attribute the node already has, such as `rel` on a link that opens in a new window. A passed `class` or `rel` is now added to the node’s own, and other attributes replace the node’s value.
 - Fixed nodes copied to another site with “Use elements from target site” keeping the source site’s title, and no longer following renames of the linked element on that site.
 - Fixed a linked node whose custom field value no longer meets the field’s settings, such as text over a lowered character limit, stopping its entry from being trashed or restored, or staying disabled when the entry is saved back to a site.
+- Fixed writing a menu to the cache with the Standard or Full profile running a database query for each node for every relation field, such as an Assets or Entries field, in the menu’s field layout. ([#484](https://github.com/verbb/navigation/issues/484))
 - Fixed the `invalidateNavigationCache` event firing a second time for the revision Craft saves alongside an entry.
 - Fixed cached menus not marking a linked entry’s node as current after a parent entry’s slug change moved the entry to a new URL.
 - Fixed users with the “View products” permission for a product type being unable to add or edit Products Dynamic nodes for it on Commerce 5.7 and later, and the deprecation warning those permission checks logged.

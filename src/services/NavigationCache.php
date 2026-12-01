@@ -11,6 +11,7 @@ use verbb\navigation\nodetypes\Dynamic;
 
 use Craft;
 use craft\base\Component;
+use craft\fields\BaseRelationField;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\Json;
 
@@ -345,19 +346,24 @@ class NavigationCache extends Component
     public function exportNodes(array $nodes, string $profile): array
     {
         $exported = [];
+        $fieldValues = [];
 
-        foreach ($nodes as $node) {
+        if ($profile === self::PROFILE_STANDARD || $profile === self::PROFILE_FULL) {
+            $fieldValues = $this->_serializeFieldValues($nodes);
+        }
+
+        foreach ($nodes as $key => $node) {
             if (!$node instanceof NodeElement) {
                 continue;
             }
 
-            $exported[] = $this->exportNode($node, $profile);
+            $exported[] = $this->exportNode($node, $profile, $fieldValues[$key] ?? null);
         }
 
         return ['nodes' => $exported, 'profile' => $profile];
     }
 
-    public function exportNode(NodeElement $node, string $profile): array
+    public function exportNode(NodeElement $node, string $profile, ?array $fieldValues = null): array
     {
         $data = [
             'id' => $node->id,
@@ -392,7 +398,7 @@ class NavigationCache extends Component
         ];
 
         if ($profile === self::PROFILE_STANDARD || $profile === self::PROFILE_FULL) {
-            $data['fieldValues'] = $node->getSerializedFieldValues();
+            $data['fieldValues'] = $fieldValues ?? $node->getSerializedFieldValues();
         }
 
         if ($profile === self::PROFILE_FULL && $node->getElement()) {
@@ -455,6 +461,65 @@ class NavigationCache extends Component
 
     // Private Methods
     // =========================================================================
+
+    /**
+     * Serializes node field values with relation fields loaded in one batch.
+     *
+     * Serializing a relation field's query value runs its own `ids()` query, so a menu with
+     * an Assets or Entries field otherwise runs one query per node for each field. Eager-loading
+     * with the criteria Craft's `BaseRelationField` uses for serialization (any status, drafts
+     * and site) gives the same IDs in the same order.
+     *
+     * This works on clones, because the original nodes are returned to templates, which expect
+     * relation values to stay element queries filtered to live elements.
+     */
+    private function _serializeFieldValues(array $nodes): array
+    {
+        $groups = [];
+
+        // Eager-loading resolves fields per source site, and a handle can be a relation field
+        // in one layout but a different field type in another, so batch per site and layout.
+        foreach ($nodes as $key => $node) {
+            if (!$node instanceof NodeElement) {
+                continue;
+            }
+
+            $handles = [];
+
+            foreach ($node->getFieldLayout()?->getCustomFields() ?? [] as $field) {
+                if ($field instanceof BaseRelationField) {
+                    $handles[] = $field->handle;
+                }
+            }
+
+            if (!$handles) {
+                continue;
+            }
+
+            $groupKey = $node->siteId . ':' . $node->fieldLayoutId;
+            $groups[$groupKey]['handles'] = $handles;
+            $groups[$groupKey]['nodes'][$key] = clone $node;
+        }
+
+        $serialized = [];
+
+        foreach ($groups as $group) {
+            $with = array_map(fn(string $handle) => [$handle, [
+                'status' => null,
+                'drafts' => null,
+                'siteId' => '*',
+                'unique' => true,
+            ]], $group['handles']);
+
+            Craft::$app->getElements()->eagerLoadElements(NodeElement::class, array_values($group['nodes']), $with);
+
+            foreach ($group['nodes'] as $key => $clone) {
+                $serialized[$key] = $clone->getSerializedFieldValues();
+            }
+        }
+
+        return $serialized;
+    }
 
     private function _menuInvalidationTags(string $menuUid): array
     {
