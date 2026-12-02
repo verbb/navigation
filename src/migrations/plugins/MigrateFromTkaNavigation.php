@@ -161,10 +161,18 @@ class MigrateFromTkaNavigation extends BasePluginMigrator
             \craft\elements\Entry::class,
         );
 
+        // Craft trims titles, so a whitespace-only label would fail validation.
         $label = $node['customLabel'] ?? '';
+        $label = is_string($label) ? trim($label) : '';
+
+        if ($label === '') {
+            // tka shows the entry's title when the label is blank. An empty title makes
+            // Navigation use the linked element's title, so it stays in sync with the entry.
+            $label = $linkedElementUid ? '' : 'Untitled';
+        }
 
         $mapped = [
-            'title' => is_string($label) && $label !== '' ? $label : 'Untitled',
+            'title' => $label,
             'type' => $type,
             'classes' => $node['cssClass'] ?? null,
             'newWindow' => !empty($node['newTab']),
@@ -187,6 +195,11 @@ class MigrateFromTkaNavigation extends BasePluginMigrator
             $mapped['linkedElementType'] = $linkedElementType;
         } elseif (!empty($node['url'])) {
             $mapped['url'] = $node['url'];
+        } elseif (!empty($mapped['urlSuffix'])) {
+            // tka links an anchor without an entry to the fragment alone. As a suffix, it
+            // would follow the `#` placeholder URL of the converted Custom URL node.
+            $mapped['url'] = $mapped['urlSuffix'];
+            unset($mapped['urlSuffix']);
         }
 
         return PluginMigrationHelper::finalizeNode($mapped, fn(string $warning) => $this->warning($warning, 1));

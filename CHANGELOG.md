@@ -21,6 +21,7 @@
 - Fixed importing a menu firing the `invalidateNavigationCache` event and rechecking structure limits once for every node. An import now fires the event once, after it’s saved, and an import that breaks a menu’s limits shows the specific limit in its error.
 - Fixed Olivemenus migrations dropping the data attributes of menu items.
 - Fixed Free Nav migrations dropping node custom attributes, and an error when outputting `customAttributesObject` for nodes migrated from Free Nav.
+- Fixed tka Navigation migrations titling entry links with blank labels “Untitled” instead of using the entry’s title, and doubling the `#` in anchor links without an entry.
 
 ## 4.2.0 - 2026-11-29
 
