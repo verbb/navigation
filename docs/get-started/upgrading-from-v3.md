@@ -23,6 +23,14 @@ If you have custom SQL or reports that reference Navigation tables directly, upd
 
 Per-site URLs and link settings now live in **`navigation_nodes_sites`**.
 
+### Menu IDs and Feed Me Node Feeds
+
+Navigation 4 stores each menu as a Craft element, so every menu needs an ID that no other element uses. Navigation 3 numbered menus on their own, starting at 1, so a menu's old ID often belongs to an entry, user or other element as well. Element 1 is usually the first admin user, for example. The upgrade gives each of those menus a new ID and updates Navigation's own tables, but anything outside Navigation that saved the old ID keeps it.
+
+Feed Me node feeds save the ID of their menu. After the upgrade, a Navigation Node feed for a menu with a new ID fails on every row with an `Invalid menu ID` error in Feed Me's logs. It doesn't update existing nodes or create new ones. Before you run each Navigation Node feed again, open its settings in Feed Me, choose the menu again in the **Navigation** setting, check that it's the menu you expect and save the feed.
+
+Templates, GraphQL queries and custom code that pick a menu by a hard-coded ID, such as `craft.navigation.nodes().navId(1)`, return no nodes once that menu has a new ID. Use the menu's handle instead, such as `craft.navigation.nodes('mainMenu')`.
+
 ### Custom Node Type Class Names
 
 If you compare `node.type` (or filter node queries by type), update any references to the new class names. The migration updates stored rows automatically.
