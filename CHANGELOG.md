@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.3.0 - 2026-12-02
 
 ### Added
 - Added the **Cache Dynamic Node Items** setting (`cacheProjectedChildren`), which turns off caching for the items Dynamic nodes list.
