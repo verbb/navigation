@@ -62,7 +62,7 @@ The URL copied from the source element. It can be `null` when the element has no
 
 **Type:** `craft\base\ElementInterface|null`
 
-The original Craft element, such as the entry supplied by an entry-section source. This is where you access that element's own fields. Check that it is available before reading them.
+The original Craft element, such as the entry supplied by an entry-section source. This is where you access that element's own fields. Check that it is available before reading them. When the projected nodes come from Navigation's cache, the element loads the first time you read it, together with the other elements of the same Dynamic node.
 
 For example, if the Dynamic source supplies entries with a plain-text field whose handle is `summary`, add this inside the projected-child branch of the loop:
 

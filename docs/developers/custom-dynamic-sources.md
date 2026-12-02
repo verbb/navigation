@@ -2,7 +2,7 @@
 
 A Dynamic node lists elements from a source under itself when the menu renders, so the menu keeps up with new content without editors adding each item by hand. Navigation includes sources for entry sections, category groups, asset volumes and Commerce product types. A custom dynamic source adds another option to the Dynamic node’s **Source** setting, for a set of elements the built-in sources can’t describe.
 
-The items a source returns aren’t saved as nodes. Navigation projects them into the menu each time it’s read, as [Projected Node](/reference/projected-node) objects. The examples on this page assume a module with the namespace `modules\sitemodule`.
+The items a source returns aren’t saved as nodes. Navigation projects them into the menu when it’s read, as [Projected Node](/reference/projected-node) objects, and can cache them between requests if the source allows it. The examples on this page assume a module with the namespace `modules\sitemodule`.
 
 ## Create the Dynamic Source Class
 
@@ -199,6 +199,21 @@ Event::on(DynamicSources::class, DynamicSources::EVENT_REGISTER_DYNAMIC_SOURCES,
 
 When Navigation caches a menu, it tags the cache with each Dynamic node’s `getCacheTags()`. When an element of your source’s `elementType()` is saved or deleted, Navigation asks every source for `getCacheTagsForProjectedElement()` and clears the caches with those tags. Return the same tags from both methods, so a change to a projected element clears the menus that show it. The `sectionTag()`, `categoryGroupTag()`, `volumeTag()` and `productTypeTag()` methods on `Navigation::$plugin->getNavigationCache()` build the tags the built-in sources use.
 
+### Cache Projected Children
+
+By default a custom source projects its children on every read, even when the menu comes from the cache. To let Navigation cache them too, override `canCacheProjections()` in a class that extends `DynamicSource`. Only do this when the children depend on nothing but the node’s settings and the source’s content, because one cached projection is shared by every visitor to the site.
+
+```php
+public static function canCacheProjections(Node $node): bool
+{
+    return true;
+}
+```
+
+Navigation then clears the cached children when Craft clears the caches for the element queries your `getProjectedChildren()` ran, such as when an entry of that type is saved, deleted or moved. It also clears them when the Dynamic node or its menu changes, and when a projected element’s expiry date passes. If items can appear without a save, such as pending entries reaching their post date, return the earliest such date from `getNextProjectionChangeDate()`. The built-in sources cache their children unless the node has a condition, because a condition rule can depend on the current user or a relative date.
+
+Cached projected nodes keep their title, URL and element ID. Their `element` loads on first access, together for the whole projection.
+
 ## Methods
 
 Every method on a dynamic source is static.
@@ -333,6 +348,26 @@ Returns the cache tags to clear when an element of the source’s type changes. 
 **Returns:** `bool`
 
 Returns whether Navigation should delete the Dynamic node because the section, category group, volume or product type it lists was deleted.
+:::
+
+::: reference
+### `canCacheProjections()`
+
+**Arguments:** `$node` ([Node](/reference/node)), the Dynamic node.
+
+**Returns:** `bool`
+
+Returns whether Navigation may cache the node’s projected children between requests. `DynamicSource` returns `false`. See [Cache Projected Children](#cache-projected-children).
+:::
+
+::: reference
+### `getNextProjectionChangeDate()`
+
+**Arguments:** `$node` ([Node](/reference/node)), the Dynamic node. `$siteId` (`int`), the site the menu is being read for.
+
+**Returns:** `DateTime|null`
+
+Returns when the node’s projected children next change without a save, such as the post date of the source’s next pending entry. Navigation expires the cached children then. `DynamicSource` returns `null`.
 :::
 
 ::: reference

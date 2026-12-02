@@ -10,6 +10,7 @@ use verbb\navigation\elements\Node as NodeElement;
 use verbb\navigation\helpers\DynamicProjectionSettings;
 use verbb\navigation\helpers\NodeHierarchy;
 use verbb\navigation\models\ProjectedNode;
+use verbb\navigation\nodetypes\Dynamic;
 
 use Craft;
 use craft\base\Component;
@@ -279,7 +280,8 @@ class NodeRead extends Component
         }
 
         try {
-            $wiredNodes = $this->assembleNodeHierarchy($sourceNodes, $includeLinkedElements, $projectChildren);
+            $cacheProjections = $projectChildren && !$wantPending && Navigation::$plugin->getNavigationCache()->shouldCacheProjections($query);
+            $wiredNodes = $this->assembleNodeHierarchy($sourceNodes, $includeLinkedElements, $projectChildren, $cacheProjections);
         } finally {
             $dynamicSources->includePendingProjections($previousPending);
         }
@@ -310,7 +312,7 @@ class NodeRead extends Component
      *
      * Used by render() so Twig can read node.children without per-node structure queries.
      */
-    public function assembleNodeHierarchy(array $nodes, bool $includeLinkedElements = true, bool $projectChildren = true): array
+    public function assembleNodeHierarchy(array $nodes, bool $includeLinkedElements = true, bool $projectChildren = true, bool $cacheProjections = false): array
     {
         if ($includeLinkedElements) {
             $this->eagerLoadLinkedElements($nodes);
@@ -346,7 +348,7 @@ class NodeRead extends Component
             return $nodes;
         }
 
-        $this->projectDynamicChildren($nodes);
+        $this->projectDynamicChildren($nodes, null, $cacheProjections);
 
         return $this->injectProjectedNodesIntoFlatList($nodes);
     }
@@ -383,7 +385,7 @@ class NodeRead extends Component
      * ElementCollection — so Element::getEagerLoadedElements() does not run setNextPrev
      * across Node ↔ ProjectedNode (typed ElementInterface|false).
      */
-    public function projectDynamicChildren(array $nodes, ?int $siteId = null): void
+    public function projectDynamicChildren(array $nodes, ?int $siteId = null, bool $useCache = false): void
     {
         $siteId ??= Craft::$app->getSites()->getCurrentSite()->id;
         $dynamicSources = Navigation::$plugin->getDynamicSources();
@@ -407,7 +409,11 @@ class NodeRead extends Component
 
                 // Prefer each node's own site when the list is multi-site.
                 $nodeSiteId = (int)($node->siteId ?? $siteId);
-                $node->setProjectedChildren($nodeType->getProjectedChildren($node, $nodeSiteId));
+
+                // Only Dynamic nodes have cacheable projections. Other projecting node types project as before.
+                $node->setProjectedChildren($useCache && $nodeType instanceof Dynamic
+                    ? $dynamicSources->getCachedProjectedChildren($node, $nodeSiteId)
+                    : $nodeType->getProjectedChildren($node, $nodeSiteId));
             }
         } finally {
             if (!$restorePending) {

@@ -7,17 +7,20 @@ use verbb\navigation\elements\db\NodeQuery;
 use verbb\navigation\elements\Node as NodeElement;
 use verbb\navigation\events\NavigationCacheInvalidationEvent;
 use verbb\navigation\models\MenuSettings;
+use verbb\navigation\models\ProjectedNode;
 use verbb\navigation\models\Settings;
 use verbb\navigation\nodetypes\Dynamic;
 
 use Craft;
 use craft\base\Component;
+use craft\base\ElementInterface;
 use craft\fields\BaseRelationField;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\Json;
 
 use yii\caching\TagDependency;
 
+use DateTime;
 use Throwable;
 
 class NavigationCache extends Component
@@ -130,6 +133,113 @@ class NavigationCache extends Component
         }
 
         return true;
+    }
+
+    /**
+     * Whether Dynamic nodes read by this query may use cached projections. Unlike the menu cache, this
+     * doesn't depend on the query's filters, because projections depend only on each Dynamic node.
+     */
+    public function shouldCacheProjections(NodeQuery $query): bool
+    {
+        if (!$this->isEnabled() || $query->includePendingProjections) {
+            return false;
+        }
+
+        $request = Craft::$app->getRequest();
+
+        if ($request->getIsConsoleRequest() || $request->getIsCpRequest() || $request->getIsPreview()) {
+            return false;
+        }
+
+        // A tokenized request can preview a draft without the preview param. Craft adds the previewed
+        // element to matching queries, so its projection must never reach the shared cache.
+        if ($request->getHadToken() || Craft::$app->getElements()->getPlaceholderElements() !== []) {
+            return false;
+        }
+
+        return $this->_getMode() !== self::MODE_MANUAL || $query->useNavigationCache;
+    }
+
+    /**
+     * Returns a Dynamic node's projected children from the cache, or projects and caches them.
+     *
+     * The cache entry depends on the element queries the projection ran, through Craft's own element cache
+     * tags, so saving, deleting or moving content in the source clears it. It expires when a projected
+     * element expires or when the source's next pending element goes live, because neither fires a save.
+     *
+     * @param callable(): ProjectedNode[] $project
+     * @param callable(): ?DateTime $nextChangeDate
+     * @return ProjectedNode[]
+     */
+    public function rememberProjectedChildren(NodeElement $parent, int $siteId, callable $project, callable $nextChangeDate): array
+    {
+        $cache = Craft::$app->getCache();
+        $elements = Craft::$app->getElements();
+        $key = $this->buildProjectionCacheKey($parent, $siteId);
+        $payload = $cache->get($key);
+
+        if (is_array($payload) && isset($payload['children'])) {
+            // Pass the projection's dependencies on to any outer cache, such as a `{% cache %}` tag.
+            $elements->collectCacheTags($payload['elementTags'] ?? []);
+
+            if (!empty($payload['expiresAt'])) {
+                $elements->setCacheExpiryDate(DateTimeHelper::toDateTime($payload['expiresAt']));
+            }
+
+            return $this->_hydrateProjectedChildren($payload['children'], $parent);
+        }
+
+        $elements->startCollectingCacheInfo();
+
+        try {
+            $children = $project();
+
+            // Registered while collecting, so any outer cache expires with this projection.
+            if ($nextChange = $nextChangeDate()) {
+                $elements->setCacheExpiryDate($nextChange);
+            }
+
+            if ($staticDuration = $this->_getDuration()) {
+                $elements->setCacheExpiryDate(DateTimeHelper::toDateTime(DateTimeHelper::currentTimeStamp() + $staticDuration));
+            }
+        } finally {
+            [$dependency, $duration] = $elements->stopCollectingCacheInfo();
+        }
+
+        $expiresAt = $duration ? DateTimeHelper::currentTimeStamp() + $duration : null;
+
+        // Craft merges the tags into an outer collection, such as a `{% cache %}` tag, but drops this
+        // shorter expiry when the outer collection has none yet. Pass it on as a cache hit does.
+        if ($expiresAt) {
+            $elements->setCacheExpiryDate(DateTimeHelper::toDateTime($expiresAt));
+        }
+
+        $elementTags = $dependency instanceof TagDependency ? $dependency->tags : [];
+        $tags = array_merge($elementTags, ['navigation', $this->nodeTag((int)$parent->id)], $this->collectSectionTagsFromNodes([$parent]));
+        $menuUid = $parent->menuId ? Navigation::$plugin->getMenus()->getMenuById((int)$parent->menuId)?->uid : null;
+
+        if ($menuUid) {
+            $tags = array_merge($tags, $this->_menuInvalidationTags($menuUid), [$this->menuSiteTag($menuUid, $siteId)]);
+        }
+
+        $cache->set($key, [
+            'children' => $this->_exportProjectedChildren($children),
+            'elementTags' => $elementTags,
+            'expiresAt' => $expiresAt,
+        ], $expiresAt ? max(1, $expiresAt - DateTimeHelper::currentTimeStamp()) : null, new TagDependency(['tags' => array_values(array_unique($tags))]));
+
+        return $children;
+    }
+
+    public function buildProjectionCacheKey(NodeElement $parent, int $siteId): string
+    {
+        // The node's settings and level decide the query and the projected levels.
+        return sprintf(
+            'navigation:projection:v1:%s:%s:%s',
+            $parent->id,
+            $siteId,
+            sha1(Json::encode([$parent->type, (int)$parent->level, $parent->data])),
+        );
     }
 
     public function getCachedNodes(NodeQuery $query): ?array
@@ -519,6 +629,105 @@ class NavigationCache extends Component
         }
 
         return $serialized;
+    }
+
+    private function _exportProjectedChildren(array $children): array
+    {
+        $exported = [];
+
+        foreach ($children as $child) {
+            if (!$child instanceof ProjectedNode) {
+                continue;
+            }
+
+            $element = $child->getElement();
+
+            $exported[] = [
+                'id' => $child->id,
+                'uid' => $child->uid,
+                'title' => $child->title,
+                'uri' => $child->uri,
+                'url' => $child->url,
+                'level' => $child->level,
+                'siteId' => $child->siteId,
+                'elementId' => $child->elementId,
+                'elementType' => $element ? $element::class : null,
+                'elementSiteId' => $element ? (int)$element->siteId : null,
+                'children' => $this->_exportProjectedChildren($child->getChildren()),
+            ];
+        }
+
+        return $exported;
+    }
+
+    private function _hydrateProjectedChildren(array $data, NodeElement $parent): array
+    {
+        $all = [];
+        $children = $this->_buildProjectedChildren($data, $parent, $all);
+
+        // Load the elements of the whole projection in one query per element type and site, on first access.
+        $loaded = null;
+        $loader = static function(ProjectedNode $node) use (&$all, &$loaded): ?ElementInterface {
+            if ($loaded === null) {
+                $loaded = [];
+                $groups = [];
+
+                foreach ($all as [$member, $type, $siteId]) {
+                    if ($type && $member->elementId) {
+                        $groups[$type . ':' . $siteId]['type'] = $type;
+                        $groups[$type . ':' . $siteId]['siteId'] = $siteId;
+                        $groups[$type . ':' . $siteId]['ids'][$member->elementId] = $member->elementId;
+                    }
+                }
+
+                foreach ($groups as $group) {
+                    if (!class_exists($group['type'])) {
+                        continue;
+                    }
+
+                    $query = Craft::$app->getElements()->createElementQuery($group['type'])
+                        ->id(array_values($group['ids']))
+                        ->siteId($group['siteId'])
+                        ->status(null);
+
+                    foreach ($query->all() as $element) {
+                        $loaded[$element->id . ':' . $group['siteId']] = $element;
+                    }
+                }
+            }
+
+            return $loaded[$node->elementId . ':' . $node->siteId] ?? null;
+        };
+
+        foreach ($all as [$node]) {
+            $node->setElementLoader($loader);
+        }
+
+        return $children;
+    }
+
+    private function _buildProjectedChildren(array $data, NodeElement $parent, array &$all): array
+    {
+        $children = [];
+
+        foreach ($data as $item) {
+            $node = new ProjectedNode([
+                'id' => (string)$item['id'],
+                'uid' => (string)$item['uid'],
+                'title' => (string)$item['title'],
+                'uri' => $item['uri'] ?? null,
+                'url' => $item['url'] ?? null,
+                'level' => (int)$item['level'],
+                'siteId' => (int)$item['siteId'],
+                'elementId' => isset($item['elementId']) ? (int)$item['elementId'] : null,
+                'parent' => $parent,
+            ]);
+            $node->children = $this->_buildProjectedChildren($item['children'] ?? [], $parent, $all);
+            $all[] = [$node, $item['elementType'] ?? null, (int)($item['elementSiteId'] ?? $item['siteId'])];
+            $children[] = $node;
+        }
+
+        return $children;
     }
 
     private function _menuInvalidationTags(string $menuUid): array

@@ -14,6 +14,8 @@ use craft\base\ElementInterface;
 use craft\elements\User;
 use craft\commerce\elements\Product as ProductElement;
 
+use DateTime;
+
 class ProductTypeDynamicSource extends DynamicSource
 {
     // Static Methods
@@ -83,6 +85,12 @@ class ProductTypeDynamicSource extends DynamicSource
         return ProductTypeSettings::getProductTypeFromNode($node)?->name;
     }
 
+    public static function canCacheProjections(Node $node): bool
+    {
+        // A condition rule can depend on the current user or a relative date, which a shared cache can't follow.
+        return empty($node->data['productCondition']);
+    }
+
     public static function getProjectedChildren(Node $parent, int $siteId): array
     {
         $settings = is_array($parent->data) ? $parent->data : [];
@@ -104,6 +112,37 @@ class ProductTypeDynamicSource extends DynamicSource
             static fn(ProductElement $product): ProjectedNode => ProjectedNode::fromElement($product, $parent),
             $query->all(),
         );
+    }
+
+    public static function getNextProjectionChangeDate(Node $node, int $siteId): ?DateTime
+    {
+        $productTypeId = (int)($node->data['productTypeId'] ?? 0);
+
+        if (!$productTypeId) {
+            return null;
+        }
+
+        // A pending product goes live at its post date, and a live one leaves at its expiry date, without a save.
+        // Unlike entries, products don't report their expiry dates to Craft's cache collection.
+        $nextPost = ProductElement::find()
+            ->typeId($productTypeId)
+            ->siteId($siteId)
+            ->status(ProductElement::STATUS_PENDING)
+            ->orderBy(['commerce_products.postDate' => SORT_ASC])
+            ->one()
+            ?->postDate;
+
+        $nextExpiry = ProductElement::find()
+            ->typeId($productTypeId)
+            ->siteId($siteId)
+            ->andWhere(['not', ['commerce_products.expiryDate' => null]])
+            ->orderBy(['commerce_products.expiryDate' => SORT_ASC])
+            ->one()
+            ?->expiryDate;
+
+        $dates = array_filter([$nextPost, $nextExpiry]);
+
+        return $dates ? min($dates) : null;
     }
 
     public static function getCacheTags(Node $node): array

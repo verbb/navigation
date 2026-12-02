@@ -1,6 +1,8 @@
 <?php
 namespace verbb\navigation\services;
 
+use verbb\navigation\Navigation;
+use verbb\navigation\base\DynamicSource;
 use verbb\navigation\base\DynamicSourceProvider;
 use verbb\navigation\dynamic\sources\AssetVolumeDynamicSource;
 use verbb\navigation\dynamic\sources\CategoryGroupDynamicSource;
@@ -152,6 +154,37 @@ class DynamicSources extends Component
         }
 
         return $class::getProjectedChildren($parent, $siteId);
+    }
+
+    /**
+     * Projects a Dynamic node's children through the projection cache when its source allows it.
+     * Previews that include pending content always project fresh.
+     */
+    public function getCachedProjectedChildren(Node $parent, int $siteId): array
+    {
+        if (!$this->canCacheProjections($parent)) {
+            return $this->getProjectedChildren($parent, $siteId);
+        }
+
+        $class = $this->getProviderClassForNode($parent);
+
+        return Navigation::$plugin->getNavigationCache()->rememberProjectedChildren(
+            $parent,
+            $siteId,
+            fn(): array => $this->getProjectedChildren($parent, $siteId),
+            fn() => $class::getNextProjectionChangeDate($parent, $siteId),
+        );
+    }
+
+    public function canCacheProjections(Node $parent): bool
+    {
+        $class = $this->getProviderClassForNode($parent);
+
+        // Sources that don't extend DynamicSource can't opt in, so they keep projecting on every read.
+        return $class !== null
+            && !$this->_includePendingProjections
+            && is_subclass_of($class, DynamicSource::class)
+            && $class::canCacheProjections($parent);
     }
 
     public function getCacheTagsForNode(Node $node): array

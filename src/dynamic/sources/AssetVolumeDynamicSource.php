@@ -83,6 +83,12 @@ class AssetVolumeDynamicSource extends DynamicSource
         return AssetVolumeSettings::getVolumeFromNode($node)?->name;
     }
 
+    public static function canCacheProjections(Node $node): bool
+    {
+        // A condition rule can depend on the current user or a relative date, which a shared cache can't follow.
+        return empty($node->data['assetCondition']);
+    }
+
     public static function getProjectedChildren(Node $parent, int $siteId): array
     {
         $settings = is_array($parent->data) ? $parent->data : [];

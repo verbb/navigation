@@ -15,6 +15,8 @@ use craft\elements\Entry as EntryElement;
 use craft\elements\User;
 use craft\models\Section;
 
+use DateTime;
+
 class EntrySectionDynamicSource extends DynamicSource
 {
     // Static Methods
@@ -84,6 +86,12 @@ class EntrySectionDynamicSource extends DynamicSource
         return EntrySectionSettings::getSectionFromNode($node)?->name;
     }
 
+    public static function canCacheProjections(Node $node): bool
+    {
+        // A condition rule can depend on the current user or a relative date, which a shared cache can't follow.
+        return empty($node->data['entryCondition']);
+    }
+
     public static function getProjectedChildren(Node $parent, int $siteId): array
     {
         $settings = is_array($parent->data) ? $parent->data : [];
@@ -115,6 +123,24 @@ class EntrySectionDynamicSource extends DynamicSource
             static fn(EntryElement $entry): ProjectedNode => ProjectedNode::fromElement($entry, $parent),
             $query->all(),
         );
+    }
+
+    public static function getNextProjectionChangeDate(Node $node, int $siteId): ?DateTime
+    {
+        $sectionId = (int)($node->data['sectionId'] ?? 0);
+
+        if (!$sectionId) {
+            return null;
+        }
+
+        // A pending entry goes live at its post date without a save.
+        return EntryElement::find()
+            ->sectionId($sectionId)
+            ->siteId($siteId)
+            ->status(EntryElement::STATUS_PENDING)
+            ->orderBy(['entries.postDate' => SORT_ASC])
+            ->one()
+            ?->postDate;
     }
 
     public static function getCacheTags(Node $node): array

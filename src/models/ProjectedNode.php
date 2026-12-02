@@ -10,6 +10,8 @@ use craft\helpers\Html;
 use craft\helpers\Template;
 use craft\helpers\UrlHelper;
 
+use Closure;
+
 use Twig\Markup;
 
 class ProjectedNode extends Model
@@ -61,6 +63,7 @@ class ProjectedNode extends Model
     public array $children = [];
 
     private ?ElementInterface $_element = null;
+    private ?Closure $_elementLoader = null;
     private ?bool $_isCurrent = null;
     private ?bool $_isActive = null;
     private bool $_hasActiveChild = false;
@@ -93,12 +96,46 @@ class ProjectedNode extends Model
 
     public function getElement(): ?ElementInterface
     {
+        if ($this->_elementLoader !== null) {
+            // Projections from the cache load their elements together on first access.
+            $this->setElement(($this->_elementLoader)($this));
+        }
+
         return $this->_element;
     }
 
     public function setElement(?ElementInterface $element): void
     {
         $this->_element = $element;
+        $this->_elementLoader = null;
+    }
+
+    /**
+     * Defers loading this node's element until it's first read. The loader receives the node and returns its element.
+     *
+     * @param Closure(self): ?ElementInterface $loader
+     */
+    public function setElementLoader(Closure $loader): void
+    {
+        $this->_element = null;
+        $this->_elementLoader = $loader;
+    }
+
+    public function __serialize(): array
+    {
+        // A pending loader is a closure, which can't be serialized. Load the element instead.
+        $this->getElement();
+        $data = get_object_vars($this);
+        unset($data['_elementLoader']);
+
+        return $data;
+    }
+
+    public function __unserialize(array $data): void
+    {
+        foreach ($data as $name => $value) {
+            $this->$name = $value;
+        }
     }
 
     public function getUrl(): ?string
