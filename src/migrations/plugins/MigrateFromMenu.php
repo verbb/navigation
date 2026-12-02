@@ -201,7 +201,20 @@ class MigrateFromMenu extends BasePluginMigrator
             }
 
             // Site nodes reference Craft sites through data, not linked element UIDs.
-            return $node['type'] === Site::class ? $node : PluginMigrationHelper::finalizeNode($node, fn(string $warning) => $this->warning($warning, 1));
+            if ($node['type'] !== Site::class) {
+                $node = PluginMigrationHelper::finalizeNode($node, fn(string $warning) => $this->warning($warning, 1));
+            }
+
+            // The importer saves each override's URL settings as given, so an override without
+            // them clears the node's URL and suffix on that site. Menu's URL columns are shared
+            // by every site, so carry the node's own (including any fallback URL) to each one.
+            $urlSettings = array_intersect_key($node, array_flip(['url', 'urlSuffix', 'linkedElementSiteHandle']));
+
+            foreach ($node['siteOverrides'] ?? [] as $siteHandle => $override) {
+                $node['siteOverrides'][$siteHandle] = array_merge($override, $urlSettings);
+            }
+
+            return $node;
         });
     }
 

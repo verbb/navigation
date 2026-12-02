@@ -30,6 +30,7 @@
 - Fixed Free Nav migrations dropping node custom attributes, and an error when outputting `customAttributesObject` for nodes migrated from Free Nav.
 - Fixed tka Navigation migrations titling entry links with blank labels “Untitled” instead of using the entry’s title, and doubling the `#` in anchor links without an entry.
 - Fixed plugin migrations copying custom URLs that use environment variables or aliases without notice. Navigation doesn’t expand these, so each one now logs a warning to update it after migrating.
+- Fixed Menu plugin migrations clearing node URLs and URL suffixes on every site except the one each node was created on.
 
 ## 4.2.0 - 2026-11-29
 
