@@ -40,3 +40,12 @@
     errors: settings.getErrors('cacheDuration'),
     size: 10,
 }) }}
+
+{{ forms.lightswitchField({
+    id: 'cacheProjectedChildren',
+    name: 'cacheProjectedChildren',
+    label: 'Cache Dynamic Node Items' | t('navigation'),
+    instructions: 'Cache the items Dynamic nodes list, and share them between visitors. Turn this off if a plugin shows different entries, categories, assets or products to each visitor.' | t('navigation'),
+    warning: macros.configWarning('cacheProjectedChildren', 'navigation'),
+    on: settings.cacheProjectedChildren,
+}) }}

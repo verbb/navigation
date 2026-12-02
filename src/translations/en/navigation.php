@@ -17,6 +17,8 @@ return [
   'Attribute' => 'Attribute',
   'Before other {type}' => 'Before other {type}',
   'Choose node type' => 'Choose node type',
+  'Cache Dynamic Node Items' => 'Cache Dynamic Node Items',
+  'Cache the items Dynamic nodes list, and share them between visitors. Turn this off if a plugin shows different entries, categories, assets or products to each visitor.' => 'Cache the items Dynamic nodes list, and share them between visitors. Turn this off if a plugin shows different entries, categories, assets or products to each visitor.',
   'Changing this may result in data loss.' => 'Changing this may result in data loss.',
   'Choose which sites this menu should be available in.' => 'Choose which sites this menu should be available in.',
   'Classes' => 'Classes',

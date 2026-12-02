@@ -84,3 +84,12 @@ Controls how much data is stored in the cache. Use `lite`, `standard` (default),
 
 Sets the TTL in seconds when cache mode is `static`.
 :::
+
+
+::: reference
+#### `cacheProjectedChildren`
+
+**Type:** `bool` · **Default:** `true`
+
+Caches the items Dynamic nodes list between requests, following `cacheMode`. The cached items are shared by every visitor, so set this to `false` if a plugin filters entries, categories, assets or products differently for each visitor through element query events. See [Performance & Caching](/frontend/performance-caching).
+:::

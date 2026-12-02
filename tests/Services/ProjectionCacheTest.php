@@ -183,9 +183,12 @@ it('expires cached projections when a pending entry goes live or a projected ent
     $titles = projectionCacheRequest(fn() => array_map(fn(ProjectedNode $node) => $node->title, projectionCacheChildren(Node::find()->handle($menu->handle)->all())));
     expect($titles)->not->toContain('Coming soon');
 
-    $cache = Navigation::$plugin->getNavigationCache();
-    $dynamic = Node::find()->id($dynamic->id)->one();
-    $payload = Craft::$app->getCache()->get($cache->buildProjectionCacheKey($dynamic, (int)$dynamic->siteId));
+    // The key includes the request's site and `@web` URLs, so build it in the same request context.
+    $payload = projectionCacheRequest(function() use ($dynamic) {
+        $dynamic = Node::find()->id($dynamic->id)->one();
+
+        return Craft::$app->getCache()->get(Navigation::$plugin->getNavigationCache()->buildProjectionCacheKey($dynamic, (int)$dynamic->siteId));
+    });
 
     expect($payload)->toBeArray();
     expect(abs($payload['expiresAt'] - $at->getTimestamp()))->toBeLessThanOrEqual(1);
@@ -272,25 +275,39 @@ it('never caches projections for previewed content', function(string $case) {
     }
 
     try {
-        $titles = projectionCacheRequest(function() use ($menu, $case) {
+        $titles = projectionCacheRequest(function() use ($menu, $case, $dynamic) {
             if ($case === 'token') {
                 $token = Craft::$app->getTokens()->createToken(['templates/render', ['template' => 'index']]);
                 Craft::$app->getRequest()->setQueryParams(['token' => $token]);
             }
 
-            return array_map(fn(ProjectedNode $node) => $node->title, projectionCacheChildren(Node::find()->handle($menu->handle)->all()));
+            $titles = array_map(fn(ProjectedNode $node) => $node->title, projectionCacheChildren(Node::find()->handle($menu->handle)->all()));
+            $dynamic = Node::find()->id($dynamic->id)->one();
+            $key = Navigation::$plugin->getNavigationCache()->buildProjectionCacheKey($dynamic, (int)$dynamic->siteId);
+
+            return [$titles, Craft::$app->getCache()->get($key)];
         });
     } finally {
         Craft::$app->set('elements', $originalElements);
     }
 
+    [$titles, $payload] = $titles;
+
     if ($case === 'placeholder') {
         expect($titles)->toContain('Draft title');
     }
 
-    $dynamic = Node::find()->id($dynamic->id)->one();
-    $key = Navigation::$plugin->getNavigationCache()->buildProjectionCacheKey($dynamic, (int)$dynamic->siteId);
-    expect(Craft::$app->getCache()->get($key))->toBeFalse();
+    expect($payload)->toBeFalse();
+
+    // The same read without the preview does cache, so the check above can fail.
+    projectionCacheRequest(fn() => Node::find()->handle($menu->handle)->all());
+    $cached = projectionCacheRequest(function() use ($dynamic) {
+        $dynamic = Node::find()->id($dynamic->id)->one();
+
+        return Craft::$app->getCache()->get(Navigation::$plugin->getNavigationCache()->buildProjectionCacheKey($dynamic, (int)$dynamic->siteId));
+    });
+
+    expect($cached)->toBeArray();
 })->with(['placeholder', 'token']);
 
 it('passes a cached projection’s dependencies to an outer cache', function() {
@@ -347,3 +364,40 @@ class ProjectionCacheTestProvider implements verbb\navigation\base\DynamicSource
     public static function getCacheTagsForProjectedElement(craft\base\ElementInterface $element): array { return []; }
     public static function shouldDeleteNodeOnSourceDelete(Node $node, string $sourceType, int $sourceId): bool { return false; }
 }
+
+it('projects on every read when Dynamic node caching is turned off', function() {
+    [$section, , $menu] = projectionCacheFixture();
+    $settings = Navigation::$plugin->getSettings();
+    $previous = $settings->cacheProjectedChildren;
+    $settings->cacheProjectedChildren = false;
+
+    try {
+        projectionCacheRequest(function() use ($section, $menu) {
+            Node::find()->handle($menu->handle)->all();
+            [$sql] = projectionCacheStatements(fn() => Node::find()->handle($menu->handle)->all());
+
+            expect(projectionCacheSectionReads($sql, $section))->toBeGreaterThan(0);
+        });
+    } finally {
+        $settings->cacheProjectedChildren = $previous;
+    }
+});
+
+it('keeps cached projections separate for each request host', function() {
+    [, , , $dynamic] = projectionCacheFixture();
+    $cache = Navigation::$plugin->getNavigationCache();
+    $dynamic = Node::find()->id($dynamic->id)->one();
+    $previous = Craft::getAlias('@web', false);
+
+    try {
+        // Sites and volumes whose URLs use `@web` follow the host of the request.
+        Craft::setAlias('@web', 'https://first-host.test');
+        $first = $cache->buildProjectionCacheKey($dynamic, (int)$dynamic->siteId);
+        Craft::setAlias('@web', 'https://second-host.test');
+        $second = $cache->buildProjectionCacheKey($dynamic, (int)$dynamic->siteId);
+    } finally {
+        Craft::setAlias('@web', $previous ?: null);
+    }
+
+    expect($first)->not->toBe($second);
+});

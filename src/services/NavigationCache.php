@@ -17,6 +17,7 @@ use craft\base\ElementInterface;
 use craft\fields\BaseRelationField;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\Json;
+use craft\helpers\UrlHelper;
 
 use yii\caching\TagDependency;
 
@@ -141,7 +142,10 @@ class NavigationCache extends Component
      */
     public function shouldCacheProjections(NodeQuery $query): bool
     {
-        if (!$this->isEnabled() || $query->includePendingProjections) {
+        /* @var Settings $settings */
+        $settings = Navigation::$plugin->getSettings();
+
+        if (!$this->isEnabled() || !$settings->cacheProjectedChildren || $query->includePendingProjections) {
             return false;
         }
 
@@ -233,12 +237,19 @@ class NavigationCache extends Component
 
     public function buildProjectionCacheKey(NodeElement $parent, int $siteId): string
     {
-        // The node's settings and level decide the query and the projected levels.
+        // The node's settings and level decide the query and the projected levels. Projected URLs are
+        // absolute, and a site or volume URL based on `@web` follows the request's host, so key by both.
         return sprintf(
-            'navigation:projection:v1:%s:%s:%s',
+            'navigation:projection:v2:%s:%s:%s',
             $parent->id,
             $siteId,
-            sha1(Json::encode([$parent->type, (int)$parent->level, $parent->data])),
+            sha1(Json::encode([
+                $parent->type,
+                (int)$parent->level,
+                $parent->data,
+                UrlHelper::siteUrl('', null, null, $siteId),
+                Craft::getAlias('@web', false),
+            ])),
         );
     }
 
@@ -652,7 +663,6 @@ class NavigationCache extends Component
                 'siteId' => $child->siteId,
                 'elementId' => $child->elementId,
                 'elementType' => $element ? $element::class : null,
-                'elementSiteId' => $element ? (int)$element->siteId : null,
                 'children' => $this->_exportProjectedChildren($child->getChildren()),
             ];
         }
@@ -723,7 +733,7 @@ class NavigationCache extends Component
                 'parent' => $parent,
             ]);
             $node->children = $this->_buildProjectedChildren($item['children'] ?? [], $parent, $all);
-            $all[] = [$node, $item['elementType'] ?? null, (int)($item['elementSiteId'] ?? $item['siteId'])];
+            $all[] = [$node, $item['elementType'] ?? null, $node->siteId];
             $children[] = $node;
         }
 

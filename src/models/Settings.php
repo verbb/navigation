@@ -22,6 +22,7 @@ class Settings extends Model
     public string $cacheMode = NavigationCache::MODE_AUTO;
     public string $cacheProfile = NavigationCache::PROFILE_STANDARD;
     public ?int $cacheDuration = 86400;
+    public bool $cacheProjectedChildren = true;
     public bool $autoEnableNewSites = true;
     public bool $builderLiveStructure = false;
 
@@ -35,7 +36,7 @@ class Settings extends Model
             [['pluginName'], 'trim'],
             [['pluginName'], 'required'],
             [['pluginName'], 'string'],
-            [['bypassProjectConfig', 'autoEnableNewSites', 'builderLiveStructure'], 'boolean'],
+            [['bypassProjectConfig', 'autoEnableNewSites', 'builderLiveStructure', 'cacheProjectedChildren'], 'boolean'],
             [['cacheMode'], 'in', 'range' => [
                 NavigationCache::MODE_OFF,
                 NavigationCache::MODE_AUTO,
