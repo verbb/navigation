@@ -28,6 +28,14 @@ class ActiveMatcher extends Component
     use ActiveMatcherDeprecations;
 
 
+    // Properties
+    // =========================================================================
+
+    // The request doesn't change during a pass, so its URL and the sites' base URLs are read once.
+    private ?string $_passCurrentUrl = null;
+    private array $_passSiteUrls = [];
+
+
     // Public Methods
     // =========================================================================
 
@@ -50,15 +58,25 @@ class ActiveMatcher extends Component
 
         $childrenByParentKey = NodeHierarchy::childrenByParent($nodes);
         $statesByKey = [];
+        $matchTypes = [];
+        $this->_passCurrentUrl = $this->normalizeCurrentUrl();
+        $this->_passSiteUrls = [];
 
-        foreach ($nodes as $node) {
-            if (!$node instanceof NodeElement) {
-                continue;
+        try {
+            foreach ($nodes as $node) {
+                if (!$node instanceof NodeElement) {
+                    continue;
+                }
+
+                $key = $this->_nodeSiteKey($node);
+                $matchTypes[$key] = $this->_matchType($node);
+                $statesByKey[$key] = new NodeActiveState([
+                    'isCurrent' => $matchTypes[$key] === self::MATCH_EXACT,
+                ]);
             }
-
-            $statesByKey[$this->_nodeSiteKey($node)] = new NodeActiveState([
-                'isCurrent' => $this->_matchType($node) === self::MATCH_EXACT,
-            ]);
+        } finally {
+            $this->_passCurrentUrl = null;
+            $this->_passSiteUrls = [];
         }
 
         $levels = array_unique(array_map(
@@ -87,7 +105,7 @@ class ActiveMatcher extends Component
                     }
                 }
 
-                $matchType = $this->_matchType($node);
+                $matchType = $matchTypes[$key];
                 $state->isActive = $state->isCurrent
                     || $state->hasActiveChild
                     || $matchType === self::MATCH_PATH;
@@ -306,14 +324,16 @@ class ActiveMatcher extends Component
             return self::MATCH_NONE;
         }
 
-        $siteUrl = $this->_normalizeUrlString(UrlHelper::siteUrl('', null, null, $node->siteId), false);
+        $siteUrl = $this->_passCurrentUrl !== null
+            ? $this->_passSiteUrls[(int)$node->siteId] ??= $this->_siteUrl($node)
+            : $this->_siteUrl($node);
         $nodeUrl = $this->_resolveMatchUrl($node, $request);
 
         if ($nodeUrl === null) {
             return self::MATCH_NONE;
         }
 
-        $currentUrl = $this->normalizeCurrentUrl();
+        $currentUrl = $this->_passCurrentUrl ?? $this->normalizeCurrentUrl();
 
         if ($node->getRawElementUrl() === '__home__') {
             return $currentUrl === $nodeUrl ? self::MATCH_EXACT : self::MATCH_NONE;
@@ -328,6 +348,11 @@ class ActiveMatcher extends Component
         }
 
         return self::MATCH_NONE;
+    }
+
+    private function _siteUrl(NodeElement $node): string
+    {
+        return $this->_normalizeUrlString(UrlHelper::siteUrl('', null, null, $node->siteId), false);
     }
 
     private function _resolveMatchUrl(NodeElement $node, mixed $request): ?string
