@@ -343,6 +343,35 @@ class PluginMigrationHelper
         return is_array($decoded) ? $decoded : [];
     }
 
+    /**
+     * FreeNav stores custom attributes as `{key, value}` rows. Navigation reads
+     * `{attribute, value}` rows and skips anything else, so map the name across.
+     */
+    public static function parseFreeNavCustomAttributes(mixed $value): array
+    {
+        $attributes = [];
+
+        foreach (self::parseCustomAttributes($value) as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+
+            // Rows already in Navigation's shape keep their attribute name.
+            $name = $row['attribute'] ?? $row['key'] ?? null;
+
+            if (!is_string($name) || trim($name) === '') {
+                continue;
+            }
+
+            $attributes[] = [
+                'attribute' => $name,
+                'value' => $row['value'] ?? '',
+            ];
+        }
+
+        return $attributes;
+    }
+
     public static function mergeImportResult(MigrationResult $result, MenuImportResult $import): void
     {
         foreach ($import->warnings as $warning) {

@@ -1655,6 +1655,14 @@ class Node extends Element
         $object = [];
 
         foreach ($this->customAttributes as $attribute) {
+            // Skip rows without an `attribute` key. Menus migrated from Free Nav before its
+            // rows were mapped store `{key, value}`, which would otherwise throw here.
+            if (!is_array($attribute) || !array_key_exists('attribute', $attribute)) {
+                continue;
+            }
+
+            $attribute['value'] ??= null;
+
             // Normalize some attributes
             if ($attribute['attribute'] === 'class' && !is_array($attribute['value'])) {
                 $attribute['value'] = [$attribute['value']];

@@ -20,6 +20,7 @@
 - Fixed duplicating a menu sharing its Matrix, Content Block or Addresses menu content with the original, so editing one changed both. Menus duplicated before this fix still share their content.
 - Fixed importing a menu firing the `invalidateNavigationCache` event and rechecking structure limits once for every node. An import now fires the event once, after it’s saved, and an import that breaks a menu’s limits shows the specific limit in its error.
 - Fixed Olivemenus migrations dropping the data attributes of menu items.
+- Fixed Free Nav migrations dropping node custom attributes, and an error when outputting `customAttributesObject` for nodes migrated from Free Nav.
 
 ## 4.2.0 - 2026-11-29
 

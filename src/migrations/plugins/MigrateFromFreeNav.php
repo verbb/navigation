@@ -198,6 +198,7 @@ class MigrateFromFreeNav extends BasePluginMigrator
         foreach ($flat as $row) {
             if (!empty($row['icon']) || !empty($row['badge'])) {
                 $this->warning('FreeNav icon/badge fields are not migrated — map them to node custom fields manually.', 1);
+
                 break;
             }
         }
@@ -238,7 +239,7 @@ class MigrateFromFreeNav extends BasePluginMigrator
                 'classes' => $row['classes'] ?? null,
                 'urlSuffix' => $row['urlSuffix'] ?? null,
                 'newWindow' => (bool)($row['newWindow'] ?? false),
-                'customAttributes' => PluginMigrationHelper::parseCustomAttributes($row['customAttributes'] ?? null),
+                'customAttributes' => PluginMigrationHelper::parseFreeNavCustomAttributes($row['customAttributes'] ?? null),
                 'data' => is_array($data) ? $data : [],
                 'enabled' => (bool)($row['enabled'] ?? true),
                 'enabledForSite' => (bool)$row['enabledForSite'],
