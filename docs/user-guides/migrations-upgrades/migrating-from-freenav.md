@@ -52,6 +52,7 @@ If an element-backed node no longer has a resolvable linked element, it is conve
 | **Icon / badge fields** | Not migrated — map to node custom fields on the menu field layout |
 | **Template render presets** | Replace `craft.freenav.render()` with Navigation templates |
 | **REST / GraphQL clients** | Update to Navigation's GraphQL or headless APIs |
+| **Environment variables and aliases in custom URLs** | Copied as they are. Navigation doesn’t expand values such as `$PRIMARY_SITE_URL/contact` or `@web/contact`, so these links won’t work until you replace them with a relative path such as `/contact` or a [site token](/feature-tour/node-types#enter-a-url) such as `{site.baseUrl}contact`. The migration log lists each one. |
 
 ## Handle Collisions
 

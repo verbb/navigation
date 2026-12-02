@@ -421,6 +421,35 @@ class PluginMigrationHelper
             $onWarning($warning);
         }
 
+        $urlWarning = self::unexpandedUrlWarning($node);
+
+        if ($urlWarning && $onWarning) {
+            $onWarning($urlWarning);
+        }
+
         return $node;
+    }
+
+    /**
+     * FreeNav, Navkit and Navigate expand environment variables and aliases in custom
+     * URLs, and Olivemenus replaces `{@alias}` tokens. Navigation deliberately expands
+     * neither, so the URL is copied as it is and the migration flags it for review.
+     * Only Custom URL nodes use their URL. Menu keeps a URL on every node type.
+     */
+    public static function unexpandedUrlWarning(array $node): ?string
+    {
+        if (($node['type'] ?? null) !== Custom::class) {
+            return null;
+        }
+
+        $url = $node['url'] ?? null;
+
+        if (!is_string($url) || !preg_match('/^\s*[$@]|\{@/', $url)) {
+            return null;
+        }
+
+        $title = (string)($node['title'] ?? '');
+
+        return "Node “{$title}” has the URL “{$url}”, but Navigation doesn’t expand environment variables or aliases in URLs. Replace it with a relative path or a site token such as {site.baseUrl}.";
     }
 }

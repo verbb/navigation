@@ -49,6 +49,7 @@ If an entry-backed item no longer has a resolvable linked element, it is convert
 | **`class_parent`** | Not migrated — rebuild with node classes or custom fields |
 | **Single-site menus** | Olivemenus site binding is mapped to the menu's configured site |
 | **Template output** | Replace Olivemenus Twig helpers with Navigation `render()` or custom templates |
+| **Aliases in custom URLs** | Copied as they are. Navigation doesn’t replace `{@alias}` tokens from your `aliases` general config setting, so these links won’t work until you replace them with a relative path such as `/contact` or a [site token](/feature-tour/node-types#enter-a-url) such as `{site.baseUrl}contact`. The migration log lists each one. |
 
 ## Handle Collisions
 
