@@ -66,7 +66,25 @@ Caching is limited to supported menu-scoped query shapes. Additional filters suc
 
 Dynamic nodes cache their projected children separately, so a menu that lists a large section doesn't query it on every request. The cached children are cleared when content in the source is saved, deleted or moved, when the Dynamic node or its menu changes, and when a projected entry expires or a pending entry reaches its post date. They use the same cache mode as the menu, so in Manual mode only queries with `withNavigationCache()` use them. Dynamic nodes with a condition, previews, and sources from other plugins that don't opt in project their children on every read. Cached items are shared by every visitor. If a plugin filters entries or other elements differently for each visitor through element query events, turn off **Cache Dynamic Node Items** in **Navigation → Settings → Performance**, or set `cacheProjectedChildren` to `false`. A cached projected node's `element` loads on first access, together with the rest of its Dynamic node's children.
 
-Active and current flags are resolved for the current request after the tree loads, including after a cache hit. Cached structure can therefore be reused across pages without reusing their highlights. An outer HTML cache still stores the rendered highlights for its own page URL.
+Active and current flags are resolved for the current request after the tree loads, including after a cache hit. Cached structure can therefore be reused across pages without reusing their highlights. An outer HTML cache stores the rendered highlights for its own page URL, unless you key it by active state as shown in the next section.
+
+## Cache the Rendered Menu
+
+The tree cache saves the node queries, but the menu is still rendered on every request. Craft’s `{% cache %}` tag keys its cache by URL, so wrapping a menu in it writes a separate copy of the same menu for every page.
+
+Most pages render an identical menu, because only pages in the menu, or under a node that’s active for its URL path, change which nodes are current or active. Key the cache on `activeStateKey()` and every page with the same active state shares one copy:
+
+```twig
+{% cache globally using key 'main-menu:' ~ craft.navigation.context('mainMenu').activeStateKey() %}
+    {% include '_partials/main-menu' %}
+{% endcache %}
+```
+
+This stores one copy for pages outside the menu and one for each distinct active state, for each site. Start the key with a name for the partial, such as `main-menu:`. Without it, two partials that render the same menu, such as a desktop and a mobile menu, get the same key and one would show the other’s HTML.
+
+Calling `context()` with just the menu handle, as above, is the simplest choice. The key covers the nodes `context()` loads and their children, so a context for `level: 1` still tells apart pages that only differ in their deeper nodes. Don’t pass `context()` criteria that leave out nodes the menu outputs, such as a node type filter, or pages that differ only in those nodes share a copy with the wrong highlights. Once the tree cache and Dynamic node items are cached, working out the key only runs the query that loads Navigation’s menu settings, once per request.
+
+Saving, enabling, disabling, moving or deleting a node clears the cached HTML. When the menu’s query uses the tree cache, anything that clears the menu from Navigation’s cache clears it too, including `craft.navigation.invalidateCache()`. Both rely on the menu’s query running inside the `{% cache %}` tag, as it does in the included partial above. Add anything else the menu depends on to the key, such as the logged-in user or a request parameter.
 
 ## Refresh Cached Menus
 

@@ -6,6 +6,7 @@
 - Added the **Cache Dynamic Node Items** setting (`cacheProjectedChildren`), which turns off caching for the items Dynamic nodes list.
 - Added `DynamicSource::canCacheProjections()` and `DynamicSource::getNextProjectionChangeDate()`, so custom Dynamic sources can let Navigation cache their projected children.
 - Added the `customLinkAttributes` GraphQL node field, which returns only the custom attributes Navigation renders on the node’s link, with their values rendered.
+- Added `NavigationContext::activeStateKey()`, which returns a key for caching a rendered menu once for each active state rather than once for each page. See [Cache the Rendered Menu](https://verbb.io/craft-plugins/navigation/docs/v4/frontend/performance-caching#cache-the-rendered-menu). ([#488](https://github.com/verbb/navigation/issues/488))
 
 ### Changed
 - Dynamic nodes now cache their projected children between requests, so a menu that lists a section, category group, volume or product type no longer queries it on every page view. The cache clears when content in the source is saved, deleted or moved, when the node or its menu changes, and when a projected item expires or a pending one reaches its post date. Dynamic nodes with a condition, previews and custom sources that don’t opt in still project on every read. Cached items are shared by every visitor, so sites with a plugin that filters elements per visitor through query events should turn off the new **Cache Dynamic Node Items** setting.
