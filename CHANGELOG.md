@@ -4,10 +4,13 @@
 
 ### Added
 - Added `DynamicSource::canCacheProjections()` and `DynamicSource::getNextProjectionChangeDate()`, so custom Dynamic sources can let Navigation cache their projected children.
+- Added the `customLinkAttributes` GraphQL node field, which returns only the custom attributes Navigation renders on the node’s link, with their values rendered.
 
 ### Changed
 - Dynamic nodes now cache their projected children between requests, so a menu that lists a section, category group, volume or product type no longer queries it on every page view. The cache clears when content in the source is saved, deleted or moved, when the node or its menu changes, and when a projected item expires or a pending one reaches its post date. Dynamic nodes with a condition, previews and custom sources that don’t opt in still project on every read.
 - Projected nodes served from the cache load their `element` on first access, together for each Dynamic node, and keep the URL their element had when the cache was written.
+- Changed active state to ignore query strings on node URLs as well as on the page’s URL, so a node whose URL or URL suffix adds a query, such as `?ref=nav`, is now current on its page. Nodes that differ only by their query are all current on that page.
+- Changed deleting a node with its descendants through Craft’s element actions or its `delete-elements/delete` action to refuse while another editor has unsaved changes beneath the node in the menu builder, as deleting it with descendants in the builder already does. Previously the node was deleted and the other editor’s unsaved nodes moved up a level.
 
 ### Fixed
 - Fixed Navigation’s MCP tools being rejected by Claude and OpenAI clients, which don’t accept dots in tool names. The tools are now named `navigation_menus_list`, `navigation_menus_tree` and `navigation_nodes_move`, following Craft’s naming convention.
@@ -39,10 +42,7 @@
 - Fixed plugin migrations copying custom URLs that use environment variables or aliases without notice. Navigation doesn’t expand these, so each one now logs a warning to update it after migrating.
 - Fixed Menu plugin migrations clearing node URLs and URL suffixes on every site except the one each node was created on.
 - Fixed Free Nav and Navkit migrations only reading each node’s primary-site title and status, so nodes on other sites got the primary site’s title and were always enabled.
-- Added the `customLinkAttributes` GraphQL node field, which returns only the custom attributes Navigation renders on the node’s link, with their values rendered.
 - Fixed no linked node ever being current or active, and a home node being current or active on every page, when Craft shows `index.php` in URLs.
-- Changed active state to ignore query strings on node URLs as well as on the page’s URL, so a node whose URL or URL suffix adds a query, such as `?ref=nav`, is now current on its page. Nodes that differ only by their query are all current on that page.
-- Changed deleting a node with its descendants through Craft’s element actions or its `delete-elements/delete` action to refuse while another editor has unsaved changes beneath the node in the menu builder, as deleting it with descendants in the builder already does. Previously the node was deleted and the other editor’s unsaved nodes moved up a level.
 
 ## 4.2.0 - 2026-11-29
 
