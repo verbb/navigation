@@ -38,7 +38,7 @@ php craft navigation/migrate/olivemenus --skip-existing
 | Custom URL items | `Custom` node type |
 | Nested structure | Parent/child tree preserved |
 | CSS classes, new window | `classes`, `newWindow`, `customAttributes` |
-| Custom attributes JSON | Parsed into `customAttributes` |
+| Data JSON attributes (one `data-attr : value` pair per line) | Parsed into `customAttributes` |
 
 If an entry-backed item no longer has a resolvable linked element, it is converted to a **Custom URL** node and a warning is logged.
 

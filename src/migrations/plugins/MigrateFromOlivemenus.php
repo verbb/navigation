@@ -142,7 +142,7 @@ class MigrateFromOlivemenus extends BasePluginMigrator
                     'type' => $type,
                     'classes' => $row['class'] ?? null,
                     'newWindow' => ($row['target'] ?? '') === '_blank',
-                    'customAttributes' => PluginMigrationHelper::parseCustomAttributes($row['data_json'] ?? null),
+                    'customAttributes' => $this->_parseDataAttributes($row['data_json'] ?? null),
                     'data' => [],
                     'enabled' => true,
                     'enabledForSite' => true,
@@ -167,5 +167,39 @@ class MigrateFromOlivemenus extends BasePluginMigrator
             $nodes,
             $site?->handle,
         );
+    }
+
+    /**
+     * Despite its "Data JSON" label, Olivemenus stores one `data-attr : value` pair
+     * per line, split on the first colon (`OlivemenusService::parseDataAttributes()`).
+     */
+    private function _parseDataAttributes(mixed $value): array
+    {
+        if (!is_string($value) || trim($value) === '') {
+            return [];
+        }
+
+        $attributes = [];
+
+        foreach (preg_split('/\r\n|\r|\n/', $value) as $line) {
+            $parts = explode(':', $line, 2);
+
+            if (count($parts) !== 2) {
+                continue;
+            }
+
+            $name = trim($parts[0]);
+
+            if ($name === '') {
+                continue;
+            }
+
+            $attributes[] = [
+                'attribute' => $name,
+                'value' => trim($parts[1]),
+            ];
+        }
+
+        return $attributes;
     }
 }

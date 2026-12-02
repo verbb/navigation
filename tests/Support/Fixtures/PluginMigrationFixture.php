@@ -10,7 +10,7 @@ use craft\models\Structure;
 use ReflectionProperty;
 use RuntimeException;
 
-/** Source-table contracts from Navkit 1.0.0, FreeNav 5.1.4, MenuBuilder 1.0.0 TKA Navigation 1.0 and Menu 1.0.0. */
+/** Source-table contracts from Navkit 1.0.0, FreeNav 5.1.4, MenuBuilder 1.0.0 TKA Navigation 1.0, Menu 1.0.0 and Olivemenus 5.0.1. */
 final class PluginMigrationFixture
 {
     public static function with(string $provider, callable $callback, bool $legacyFreeNav = false): mixed
@@ -24,6 +24,7 @@ final class PluginMigrationFixture
             'free-nav' => ['freenav_menus', 'freenav_menu_sites', 'freenav_nodes'],
             'menu-builder' => ['menubuilder_groups', 'menubuilder_items'],
             'tka-navigation' => ['tka_navigations', 'tka_navigations_sites'],
+            'olivemenus' => ['olivemenus', 'olivemenus_items'],
         };
         $db = Craft::$app->getDb();
         foreach ($tables as $table) {
@@ -63,6 +64,11 @@ final class PluginMigrationFixture
             $m->createTable('{{%tka_navigations}}', ['id'=>$m->integer()->notNull(), 'handle'=>$m->string()->notNull(), 'PRIMARY KEY([[id]])']);
             $m->createTable('{{%tka_navigations_sites}}', ['id'=>$m->primaryKey(), 'elementId'=>$m->integer()->notNull(), 'siteId'=>$m->integer()->notNull(), 'nodes'=>$m->mediumText()]);
             $m->createIndex(null, '{{%tka_navigations_sites}}', ['elementId','siteId'], true);
+            return;
+        }
+        if ($provider === 'olivemenus') {
+            $m->createTable('{{%olivemenus}}', ['id'=>$m->primaryKey(), 'name'=>$m->string(255)->notNull()->defaultValue(''), 'handle'=>$m->string(255)->notNull()->defaultValue(''), 'site_id'=>$m->integer(11)]);
+            $m->createTable('{{%olivemenus_items}}', ['id'=>$m->primaryKey(), 'menu_id'=>$m->integer(11)->notNull(), 'parent_id'=>$m->integer(11)->notNull(), 'item_order'=>$m->integer(11)->notNull()->defaultValue(0), 'name'=>$m->string(255)->notNull()->defaultValue(''), 'entry_id'=>$m->integer(11), 'custom_url'=>$m->string(255), 'class'=>$m->string(255), 'class_parent'=>$m->string(255), 'data_json'=>$m->string(255), 'target'=>$m->string(255)]);
             return;
         }
         if ($provider === 'navkit') {
@@ -227,6 +233,20 @@ final class PluginMigrationFixture
                     'sortOrder' => $offset + 3,
                     'elementId' => null,
                 ], $item))->execute();
+            }
+        } elseif ($provider === 'olivemenus') {
+            $db->createCommand()->insert('{{%olivemenus}}', ['name'=>'Provider menu', 'handle'=>$handle, 'site_id'=>$primary->id])->execute();
+            $menuId = (int)$db->getLastInsertID();
+            // Olivemenus' "Data JSON" field holds one `data-attr : value` pair per line.
+            $items = [
+                'Provider data' => "data-x : 1\r\ndata-track : nav-main\n data-url : https://example.com/a\nno separator\n",
+                'Provider single' => 'data-x : 1',
+                'Provider plain' => '',
+                'Provider invalid' => ' : no name',
+            ];
+            $order = 0;
+            foreach ($items as $name => $data) {
+                $db->createCommand()->insert('{{%olivemenus_items}}', ['menu_id'=>$menuId, 'parent_id'=>0, 'item_order'=>++$order, 'name'=>$name, 'entry_id'=>null, 'custom_url'=>'/provider-' . $order, 'class'=>'', 'class_parent'=>'', 'data_json'=>$data, 'target'=>''])->execute();
             }
         } elseif ($provider === 'tka-navigation') {
             $db->createCommand()->insert('{{%tka_navigations}}', ['id'=>$parent->id, 'handle'=>$handle])->execute();

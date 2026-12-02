@@ -19,6 +19,7 @@
 - Fixed a module that references Navigation 3 class names, such as `verbb\navigation\services\Navs`, in its `init()` causing a fatal error. These names are aliases of their Navigation 4 replacements, and event handlers registered on them still don’t fire.
 - Fixed duplicating a menu sharing its Matrix, Content Block or Addresses menu content with the original, so editing one changed both. Menus duplicated before this fix still share their content.
 - Fixed importing a menu firing the `invalidateNavigationCache` event and rechecking structure limits once for every node. An import now fires the event once, after it’s saved, and an import that breaks a menu’s limits shows the specific limit in its error.
+- Fixed Olivemenus migrations dropping the data attributes of menu items.
 
 ## 4.2.0 - 2026-11-29
 
