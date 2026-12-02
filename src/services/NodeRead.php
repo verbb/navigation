@@ -41,6 +41,14 @@ class NodeRead extends Component
         $cachedNodes = $cache->getCachedNodes($query);
 
         if ($cachedNodes !== null) {
+            // A cache hit skips the element query, so register the tags it would have added
+            // to an enclosing `{% cache %}` tag, or node saves would not invalidate that cache.
+            $elementsService = Craft::$app->getElements();
+
+            if ($elementsService->getIsCollectingCacheInfo()) {
+                $elementsService->collectCacheTags($query->getCacheTags());
+            }
+
             if ($query->shouldWireNodeHierarchy()) {
                 $cachedNodes = $this->assembleNodeHierarchyForQueryResult(
                     $query,
