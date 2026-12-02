@@ -15,6 +15,7 @@
 - Fixed saving an entry that a menu links to re-saving the menu’s linked nodes and clearing its cache when nothing the nodes store had changed.
 - Fixed nodes that Craft eager-loads as children, such as GraphQL `children` without a menu handle or `.with(['children'])`, loading each linked element with its own query.
 - Fixed marking active and current nodes reading the current URL again for every node, which slowed large menus on every request.
+- Fixed the `navigation_menus_tree` MCP tool running a query for each linked entry’s parent and authors when it includes linked elements.
 - Fixed the `invalidateNavigationCache` event firing a second time for the revision Craft saves alongside an entry.
 - Fixed cached menus not marking a linked entry’s node as current after a parent entry’s slug change moved the entry to a new URL.
 - Fixed users with the “View products” permission for a product type being unable to add or edit Products Dynamic nodes for it on Commerce 5.7 and later, and the deprecation warning those permission checks logged.

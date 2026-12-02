@@ -6,6 +6,7 @@ use craft\elements\User;
 use craft\mcp\elements\ElementAdapterRegistry;
 use Mcp\Exception\ToolCallException;
 use Tests\Support\Fixtures\NavigationFixtureFactory as F;
+use Tests\Support\Performance\QueryProfiler;
 use verbb\navigation\Navigation;
 use verbb\navigation\elements\Node;
 use verbb\navigation\integrations\NodeMcpAdapter;
@@ -165,3 +166,37 @@ it('refuses menu trees to users without menu permissions', function() {
 
     ($this->tools)()->menuTree($menu->handle);
 })->throws(ToolCallException::class, 'you can manage');
+
+it('serializes a tree’s linked structure entries without a query per entry', function() {
+    $section = F::entrySection();
+    $section->type = \craft\models\Section::TYPE_STRUCTURE;
+    expect(Craft::$app->getEntries()->saveSection($section))->toBeTrue();
+    $section = Craft::$app->getEntries()->getSectionById($section->id);
+    [$parent] = F::entries(1, $section);
+    $menu = F::menu();
+    $read = fn() => ($this->tools)()->menuTree($menu->handle, null, true);
+
+    // The serializer reads each entry's parent, which nested entries resolve with a query.
+    $link = function(int $count) use ($section, $parent, $menu) {
+        foreach (F::entries($count, $section) as $entry) {
+            expect(Craft::$app->getStructures()->append($section->structureId, $entry, $parent))->toBeTrue();
+            F::entryNode($menu, $entry);
+        }
+    };
+
+    $link(2);
+    // Warm Craft's section and field caches so both reads count only the tree's own queries.
+    $read();
+    $small = QueryProfiler::profile($read);
+    $link(6);
+
+    $tree = null;
+    $large = QueryProfiler::profile(function() use ($read, &$tree) {
+        return $tree = $read();
+    });
+
+    expect($tree['nodes'])->toHaveCount(8)
+        ->and(array_column(array_column($tree['nodes'], 'element'), 'parentId'))->toBe(array_fill(0, 8, $parent->id));
+    // Linked entries, their parents and authors load in batches, so six more entries add no queries.
+    expect($large['queries'])->toBeLessThanOrEqual($small['queries']);
+});

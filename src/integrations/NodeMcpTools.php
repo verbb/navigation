@@ -8,6 +8,7 @@ use verbb\navigation\helpers\NodeHierarchy;
 use verbb\navigation\models\ProjectedNode;
 
 use Craft;
+use craft\elements\Entry;
 use craft\mcp\Authorization;
 use craft\mcp\McpActor;
 use craft\mcp\serializers\ElementSerializer;
@@ -102,6 +103,10 @@ class NodeMcpTools
 
         $roots = array_filter($nodes, fn($node) => $node instanceof Node && !isset($nested[$node->id]));
 
+        if ($withLinkedElements) {
+            $this->_eagerLoadSerializedRelations($nodes);
+        }
+
         return [
             'menuId' => $settings->id,
             'siteId' => $siteId,
@@ -180,6 +185,43 @@ class NodeMcpTools
 
     // Private Methods
     // =========================================================================
+
+    /**
+     * Craft's serializer reads each linked element's parent ID and each entry's authors. Load them for
+     * every linked and projected element together, rather than with a query per element.
+     */
+    private function _eagerLoadSerializedRelations(array $nodes): void
+    {
+        $elements = [];
+
+        $collect = function(Node|ProjectedNode $node) use (&$collect, &$elements): void {
+            if ($element = $node->getElement()) {
+                $elements[$element::class][(int)$element->siteId][spl_object_id($element)] = $element;
+            }
+
+            foreach ($node instanceof ProjectedNode ? $node->getChildren() : $node->getProjectedChildren() as $child) {
+                $collect($child);
+            }
+        };
+
+        foreach ($nodes as $node) {
+            if ($node instanceof Node || $node instanceof ProjectedNode) {
+                $collect($node);
+            }
+        }
+
+        foreach ($elements as $class => $elementsBySite) {
+            $with = [['parent', ['status' => null]]];
+
+            if (is_a($class, Entry::class, true)) {
+                $with[] = 'authors';
+            }
+
+            foreach ($elementsBySite as $siteElements) {
+                Craft::$app->getElements()->eagerLoadElements($class, array_values($siteElements), $with);
+            }
+        }
+    }
 
     private function _treeNode(Node|ProjectedNode $node, bool $withLinkedElements): array
     {
