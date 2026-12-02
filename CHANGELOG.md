@@ -10,6 +10,8 @@
 - Fixed writing a menu to the cache with the Standard or Full profile running a database query for each node for every relation field, such as an Assets or Entries field, in the menu’s field layout. ([#484](https://github.com/verbb/navigation/issues/484))
 - Fixed node queries for a single menu, such as `craft.navigation.nodes('main')`, reading the structure data of every structure on the site, which slowed the first render of a menu after an entry save on sites with many sections or menus. ([#483](https://github.com/verbb/navigation/pull/483))
 - Fixed node queries for several menus or none, such as `craft.navigation.nodes().level(1)` or GraphQL `navigationNodes` without a menu handle, reading the structure data of every structure on the site.
+- Fixed `craft.navigation.render()` and node queries using `withLinkedElements()` never using the menu cache. Linked elements are still loaded fresh on each request.
+- Fixed a node query no longer using the menu cache once it had run, such as `query.all()` after `query.exists()`.
 - Fixed the `invalidateNavigationCache` event firing a second time for the revision Craft saves alongside an entry.
 - Fixed cached menus not marking a linked entry’s node as current after a parent entry’s slug change moved the entry to a new URL.
 - Fixed users with the “View products” permission for a product type being unable to add or edit Products Dynamic nodes for it on Commerce 5.7 and later, and the deprecation warning those permission checks logged.

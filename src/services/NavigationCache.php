@@ -6,6 +6,7 @@ use verbb\navigation\deprecations\NavigationCacheDeprecations;
 use verbb\navigation\elements\db\NodeQuery;
 use verbb\navigation\elements\Node as NodeElement;
 use verbb\navigation\events\NavigationCacheInvalidationEvent;
+use verbb\navigation\models\MenuSettings;
 use verbb\navigation\models\Settings;
 use verbb\navigation\nodetypes\Dynamic;
 
@@ -98,7 +99,6 @@ class NavigationCache extends Component
         if (
             $query->bypassReadCache
             || $query->internalReadFetch
-            || $query->withLinkedElements
             || $query->withMenu
             || $query->includePendingProjections
         ) {
@@ -559,17 +559,19 @@ class NavigationCache extends Component
 
     private function _resolveMenuUid(NodeQuery $query): ?string
     {
-        if ($query->handle) {
-            $menu = Navigation::$plugin->getMenus()->getMenuByHandle($query->handle);
+        return $this->_resolveMenu($query)?->uid;
+    }
 
-            return $menu?->uid;
+    private function _resolveMenu(NodeQuery $query): ?MenuSettings
+    {
+        if ($query->handle) {
+            return Navigation::$plugin->getMenus()->getMenuByHandle($query->handle);
         }
 
         if ($query->menuId) {
             $menuId = is_array($query->menuId) ? reset($query->menuId) : $query->menuId;
-            $menu = Navigation::$plugin->getMenus()->getMenuById((int)$menuId);
 
-            return $menu?->uid;
+            return Navigation::$plugin->getMenus()->getMenuById((int)$menuId);
         }
 
         return null;
@@ -606,7 +608,9 @@ class NavigationCache extends Component
             || ($query->menuId !== null && !(is_scalar($query->menuId) && ctype_digit((string)$query->menuId)))
             || ($query->handle !== null && (!is_string($query->handle) || $query->handle === '' || str_contains($query->handle, '*')))
             || ($query->siteId !== null && !(is_scalar($query->siteId) && ctype_digit((string)$query->siteId)))
-            || !$this->_resolveMenuUid($query)) {
+            || !($menu = $this->_resolveMenu($query))
+            // Single-menu queries scope themselves to the menu's structure. Any other structure is a different read.
+            || ($query->structureId !== null && (int)$query->structureId !== (int)$menu->structureId)) {
             return false;
         }
 
@@ -638,9 +642,15 @@ class NavigationCache extends Component
             'menuId', 'handle', 'siteId', 'status', 'type', 'level', 'id', 'limit',
             'offset', 'enabled', 'hasUrl', 'withNodeHierarchy', 'withProjectedChildren',
             'useNavigationCache',
+            // Linked elements are loaded fresh after a cache hit, so they don't change what is cached.
+            'withLinkedElements',
         ], true);
         $criteria = get_object_vars($query) + $query->getCriteria();
         $defaultCriteria = get_object_vars($defaults) + $defaults->getCriteria();
+
+        // Running a query (`one()`, `count()`, `exists()`) leaves Craft's prepared SQL and field lists
+        // on it. They are derived from the criteria above, so they don't change what is read.
+        unset($criteria['query'], $criteria['subQuery'], $criteria['customFields'], $criteria['generatedFields'], $criteria['structureId']);
 
         foreach ($criteria as $attribute => $value) {
             if (!isset($allowed[$attribute]) && $value !== ($defaultCriteria[$attribute] ?? null)) {

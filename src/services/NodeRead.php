@@ -45,9 +45,12 @@ class NodeRead extends Component
                 $cachedNodes = $this->assembleNodeHierarchyForQueryResult(
                     $query,
                     $cachedNodes,
-                    false,
+                    $query->withLinkedElements,
                     $query->shouldProjectChildren(),
                 );
+            } elseif ($query->withLinkedElements) {
+                // The cache holds nodes only. Load their elements before returning, as an uncached read does.
+                $this->eagerLoadLinkedElements($cachedNodes);
             }
 
             Navigation::$plugin->getActiveMatcher()->resolve($cachedNodes);

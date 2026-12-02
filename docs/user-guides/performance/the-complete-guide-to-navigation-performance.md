@@ -64,7 +64,7 @@ To load the entries before the query returns, replace the query and output in th
 </ul>
 ```
 
-This example displays a flat list so you can isolate linked-entry loading. The flag makes the batch load happen immediately. It also bypasses Navigation’s tree cache for this query. Omit it to keep automatic loading on first access and preserve cache eligibility.
+This example displays a flat list so you can isolate linked-entry loading. The flag makes the batch load happen immediately. The node query can still use Navigation’s tree cache, and the linked entries load fresh after it. Omit the flag to load them only when the template first reads one.
 
 The flag loads the entry, not all of its relations. If you replace the summary with an Assets field and call `.one()` on that field for every entry, those asset queries are additional work. Do not assume linked-entry loading eliminates every query inside the loop.
 
@@ -128,7 +128,7 @@ Inspect both parent and child loading in the profiler. For a query used outside 
 
 Open **Navigation → Settings → Performance**. Auto is the default and caches eligible menu queries. Static uses the configured duration, Manual requires `withNavigationCache()`, and Off disables the plugin cache. See [Performance & Caching](/frontend/performance-caching) for the mode comparison.
 
-Queries with `withLinkedElements()` or `withMenu()` bypass this cache, as do unsupported query shapes such as arbitrary search or ordering. Control-panel, console, and preview reads also bypass the public cache. Test performance through the frontend URL your visitors use.
+Queries with `withMenu()` bypass this cache, as do unsupported query shapes such as arbitrary search or ordering. Control-panel, console, and preview reads also bypass the public cache. Test performance through the frontend URL your visitors use.
 
 The output option `craft.navigation.tree('mainMenu', { withLinkedElements: true })` is different: the node fetch happens before linked elements are loaded for serialisation. The node fetch can still use its cache. An HTTP cache storing that JSON response is another layer with its own refresh behaviour.
 

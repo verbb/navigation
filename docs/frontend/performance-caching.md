@@ -41,7 +41,7 @@ Use `withLinkedElements()` when you want those elements loaded as part of the qu
 
 | Query option | Use when | Tree cache |
 | --- | --- | --- |
-| `withLinkedElements()` | You want linked elements loaded before the query returns | Bypassed |
+| `withLinkedElements()` | You want linked elements loaded before the query returns | Eligible queries can be cached, and linked elements still load fresh |
 | `withMenu()` | You read menu field values through the returned nodes | Bypassed |
 | `withNavigationCache()` | Cache mode is Manual and this query should use the cache | Eligible queries can be cached |
 
@@ -49,7 +49,7 @@ Both automatic and explicit batching load the linked entry itself; any relationa
 
 When promotional content is needed once above the menu, fetch `craft.navigation.menu('mainMenu').one()` separately. This keeps the node query eligible for tree caching. See [Menu Fields](/feature-tour/menu-fields).
 
-The second argument to `tree()` is an output-options array. Its `withLinkedElements` option loads linked elements after the node fetch and does not itself bypass the underlying tree cache. This differs from setting the flag on the node query. See [Headless Trees](/frontend/headless-trees).
+The second argument to `tree()` is an output-options array. Its `withLinkedElements` option adds linked element data to the tree output after the node fetch, which can use the tree cache. See [Headless Trees](/frontend/headless-trees).
 
 ## Choose a Cache Mode
 
@@ -62,7 +62,7 @@ Open **Navigation → Settings → Performance** to choose how Navigation caches
 | Static | Cache eligible queries using the configured duration |
 | Manual | Cache eligible queries only when they opt in with `withNavigationCache()` |
 
-Caching is limited to supported menu-scoped query shapes. Additional filters such as search or arbitrary ordering can bypass it. Queries that request linked elements or menus through loading flags also bypass it. Control-panel, console, and preview reads do not use the public tree cache.
+Caching is limited to supported menu-scoped query shapes. Additional filters such as search or arbitrary ordering can bypass it. Queries that use `withMenu()` also bypass it. The cache stores nodes only, so `withLinkedElements()` and `craft.navigation.render()` load linked elements fresh on every read. Control-panel, console, and preview reads do not use the public tree cache.
 
 Active and current flags are resolved for the current request after the tree loads, including after a cache hit. Cached structure can therefore be reused across pages without reusing their highlights. An outer HTML cache still stores the rendered highlights for its own page URL.
 

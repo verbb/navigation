@@ -30,7 +30,7 @@ This query accepts Craft’s [element query arguments](https://craftcms.com/docs
 | `menuHandle` | `String` | Narrows the results to nodes in the menu with this handle. |
 | `menuId` | `Int` | Narrows the results to nodes in the menu with this ID. |
 | `type` | `[String]` | Narrows the results to nodes of these node type classes, such as `verbb\navigation\nodetypes\Custom`. |
-| `withLinkedElements` | `Boolean` | Loads the linked entries, categories and other elements for all returned nodes in one batch. This bypasses Navigation’s tree cache. |
+| `withLinkedElements` | `Boolean` | Loads the linked entries, categories and other elements for all returned nodes in one batch. |
 | `withNodeHierarchy` | `Boolean` | Connects each node’s parent and children in memory after the query runs, so `children` and `parent` don’t need further queries. Leave it out to let Navigation decide, which it does for menu-scoped front-end queries. |
 | `withMenu` | `Boolean` | Loads each node’s menu, including menu-level custom fields, in one batch. This bypasses Navigation’s tree cache. |
 | `withProjectedChildren` | `Boolean` | Whether `children` includes the nodes a Dynamic node generates when the menu is read. Pass `false` to leave them out. |
