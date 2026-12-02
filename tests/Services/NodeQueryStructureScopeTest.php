@@ -100,3 +100,45 @@ it('respects an explicit structure setting', function() use ($prepare) {
     $prepare($query);
     expect($query->structureId)->toBeFalse();
 });
+
+it('limits the structure join to menu structures when no single menu is set', function() use ($prepare) {
+    $menu = F::menu();
+    $other = F::menu();
+    $parent = F::customNode($menu, 'Parent', '/parent');
+    $child = F::customNode($menu, 'Child', '/child', $parent);
+    $otherNode = F::customNode($other, 'Other', '/other');
+    $entry = F::entries(1)[0];
+    $linked = F::entryNode($other, $entry);
+    $menuScope = '`structureelements`.`structureId` = `navigation_menus`.`structureId`';
+
+    foreach ([
+        Node::find()->handle([$menu->handle, $other->handle]),
+        Node::find()->menuId([$menu->id, $other->id]),
+        Node::find()->level(1),
+        Node::find()->elementId($entry->id),
+    ] as $query) {
+        expect($prepare($query))->toContain($menuScope);
+    }
+
+    // A single menu still uses its own structure ID rather than the menu join.
+    expect($prepare(Node::find()->handle($menu->handle)))->not->toContain($menuScope);
+
+    $nodes = Node::find()->handle([$menu->handle, $other->handle])->status(null)->all();
+    $byId = [];
+
+    foreach ($nodes as $node) {
+        $byId[$node->id] = $node;
+    }
+
+    expect(array_keys($byId))->toEqualCanonicalizing([$parent->id, $child->id, $otherNode->id, $linked->id]);
+    expect((int)$byId[$child->id]->level)->toBe(2);
+    expect((int)$byId[$child->id]->structureId)->toBe((int)$menu->structureId);
+    expect((int)$byId[$otherNode->id]->structureId)->toBe((int)$other->structureId);
+
+    $roots = Node::find()->handle([$menu->handle, $other->handle])->level(1)->status(null)->ids();
+    expect($roots)->toEqualCanonicalizing([$parent->id, $otherNode->id, $linked->id]);
+
+    $found = Node::find()->elementId($entry->id)->status(null)->one();
+    expect($found?->id)->toBe($linked->id);
+    expect((int)$found->lft)->toBeGreaterThan(0);
+});

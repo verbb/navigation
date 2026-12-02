@@ -492,6 +492,16 @@ class NodeQuery extends ElementQuery
 
     protected function afterPrepare(): bool
     {
+        // Without a single menu, Craft joins structure rows from every structure on the site, and
+        // MySQL can then read them all. A node only belongs to its own menu's structure.
+        if (!$this->structureId) {
+            foreach ($this->subQuery->join ?? [] as $i => $join) {
+                if (is_array($join[1] ?? null) && isset($join[1]['structureelements'])) {
+                    $this->subQuery->join[$i][2] = ['and', $join[2], '[[structureelements.structureId]] = [[navigation_menus.structureId]]'];
+                }
+            }
+        }
+
         // Craft has now joined elements_sites into the filtering subquery. Correlate
         // each locale here as well as in hydration, including site('*') and site arrays.
         $this->subQuery->leftJoin(
