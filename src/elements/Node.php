@@ -37,6 +37,7 @@ use craft\elements\actions\Duplicate;
 use craft\elements\actions\Edit;
 use craft\elements\actions\SetStatus;
 use craft\elements\conditions\ElementConditionInterface;
+use craft\elements\db\EagerLoadPlan;
 use craft\elements\db\ElementQuery;
 use craft\elements\db\ElementQueryInterface;
 use craft\elements\ElementCollection;
@@ -877,6 +878,17 @@ class Node extends Element
     public function getProjectedChildren(): array
     {
         return $this->_projectedChildren;
+    }
+
+    public function setEagerLoadedElements(string $handle, array $elements, EagerLoadPlan $plan): void
+    {
+        parent::setEagerLoadedElements($handle, $elements, $plan);
+
+        // Craft builds eager-loaded nodes (GraphQL children, `.with(['children'])`) outside NodeQuery::populate(),
+        // so they would otherwise load their linked elements one query at a time.
+        if ($plan->handle === 'children' || $plan->handle === 'descendants') {
+            Navigation::$plugin->getNodeRead()->deferEagerLoadedLinkedElements($plan, $elements);
+        }
     }
 
     /**

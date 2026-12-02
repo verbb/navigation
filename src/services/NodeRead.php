@@ -27,6 +27,7 @@ class NodeRead extends Component
     private ?WeakMap $_deferredLinkedElements = null;
     private ?WeakMap $_deferredMenus = null;
     private ?WeakMap $_loadingLinkedElementBatches = null;
+    private ?WeakMap $_eagerLoadPlanBatches = null;
 
 
     // Public Methods
@@ -96,6 +97,25 @@ class NodeRead extends Component
 
         foreach ($nodes as $node) {
             if ($node instanceof NodeElement && $node->elementId && !$node->hasResolvedElement()) {
+                $batch[$node] = true;
+                $this->_deferredLinkedElements[$node] = $batch;
+            }
+        }
+    }
+
+    /**
+     * Adds nodes that Craft eager-loaded to one lazy batch per eager-loading plan. Craft calls
+     * `setEagerLoadedElements()` once per parent with the same plan, so a whole level shares a batch.
+     * Nodes already in a batch, such as children wired from a query result, keep theirs.
+     */
+    public function deferEagerLoadedLinkedElements(EagerLoadPlan $plan, array $nodes): void
+    {
+        $this->_deferredLinkedElements ??= new WeakMap();
+        $this->_eagerLoadPlanBatches ??= new WeakMap();
+        $batch = $this->_eagerLoadPlanBatches[$plan] ??= new WeakMap();
+
+        foreach ($nodes as $node) {
+            if ($node instanceof NodeElement && $node->elementId && !$node->hasResolvedElement() && !isset($this->_deferredLinkedElements[$node])) {
                 $batch[$node] = true;
                 $this->_deferredLinkedElements[$node] = $batch;
             }
