@@ -41,6 +41,39 @@ it('returns the same nodes as an unscoped query', function() {
     }
 });
 
+it('rescopes a query that is reused for another menu', function() use ($prepare, $scopedTo) {
+    $menu = F::menu();
+    $other = F::menu();
+    F::customNode($menu, 'Node', '/node');
+    $otherNode = F::customNode($other, 'Other', '/other');
+
+    $query = Node::find()->handle($menu->handle)->status(null);
+    $query->ids();
+    $query->handle($other->handle);
+
+    expect($prepare($query))->toContain($scopedTo($other->structureId));
+
+    $nodes = $query->all();
+    expect(array_map(fn($node) => $node->id, $nodes))->toBe([$otherNode->id]);
+    expect((int)$nodes[0]->structureId)->toBe((int)$other->structureId);
+    expect((int)$nodes[0]->level)->toBe(1);
+
+    $query->handle(['*']);
+    $prepare($query);
+    expect($query->structureId)->toBeNull();
+});
+
+it('keeps a structure ID set after a resolved one', function() use ($prepare, $scopedTo) {
+    $menu = F::menu();
+    $other = F::menu();
+
+    $query = Node::find()->handle($menu->handle);
+    $prepare($query);
+    $query->structureId($other->structureId);
+
+    expect($prepare($query))->toContain($scopedTo($other->structureId));
+});
+
 it('leaves wildcard, multiple and negated selectors unscoped', function() use ($prepare) {
     $menu = F::menu();
 

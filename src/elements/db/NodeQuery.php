@@ -49,6 +49,7 @@ class NodeQuery extends ElementQuery
     public bool $useNavigationCache = false;
 
     private bool $_fetchingOne = false;
+    private mixed $_resolvedStructureId = null;
 
 
     // Public Methods
@@ -389,6 +390,13 @@ class NodeQuery extends ElementQuery
 
     protected function beforePrepare(): bool
     {
+        // A structure resolved for an earlier execution mustn't follow the query to another menu.
+        if ($this->_resolvedStructureId !== null && $this->structureId === $this->_resolvedStructureId) {
+            $this->structureId = null;
+        }
+
+        $this->_resolvedStructureId = null;
+
         // Scope the structure join to the menu's structure, like EntryQuery does for sections.
         if (!isset($this->structureId) && $this->withStructure !== false) {
             $menu = null;
@@ -400,7 +408,7 @@ class NodeQuery extends ElementQuery
             }
 
             if ($menu?->structureId) {
-                $this->structureId = $menu->structureId;
+                $this->structureId = $this->_resolvedStructureId = $menu->structureId;
             }
         }
 
