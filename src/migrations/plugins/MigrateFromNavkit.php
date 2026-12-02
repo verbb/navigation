@@ -109,7 +109,7 @@ class MigrateFromNavkit extends BasePluginMigrator
             'siteSettings' => $this->_exportNavkitSiteSettings($settings['siteSettings'] ?? []),
         ];
 
-        $nodes = $this->_buildNodeTree((int)$menu['id'], (int)$menu['structureId']);
+        $nodes = $this->_buildNodeTree((int)$menu['id'], (int)$menu['structureId'], $menuData);
 
         return PluginMigrationHelper::baseExportPayload($menuData, $nodes);
     }
@@ -142,10 +142,8 @@ class MigrateFromNavkit extends BasePluginMigrator
         return PluginMigrationHelper::exportSiteSettings($enabledSites);
     }
 
-    private function _buildNodeTree(int $menuId, int $structureId): array
+    private function _buildNodeTree(int $menuId, int $structureId, array $menuData): array
     {
-        $primarySiteId = (int)Craft::$app->getSites()->getPrimarySite()->id;
-
         $rows = (new Query())
             ->select([
                 'n.id',
@@ -157,7 +155,6 @@ class MigrateFromNavkit extends BasePluginMigrator
                 'n.classes',
                 'n.rel',
                 'n.data',
-                'es.title',
                 'e.enabled',
                 'se.level',
                 'se.lft',
@@ -165,11 +162,6 @@ class MigrateFromNavkit extends BasePluginMigrator
             ])
             ->from(['n' => '{{%navkit_nodes}}'])
             ->innerJoin(['e' => '{{%elements}}'], '[[e.id]] = [[n.id]]')
-            ->innerJoin(['es' => '{{%elements_sites}}'], [
-                'and',
-                '[[es.elementId]] = [[n.id]]',
-                ['es.siteId' => $primarySiteId],
-            ])
             ->leftJoin(['se' => '{{%structureelements}}'], [
                 'and',
                 '[[se.elementId]] = [[n.id]]',
@@ -186,9 +178,47 @@ class MigrateFromNavkit extends BasePluginMigrator
             return [];
         }
 
+        // Derive parents before skipping any rows, so a skipped node's children can't attach
+        // to its previous sibling.
         $flat = PluginMigrationHelper::attachStructureParents($rows);
+        $locales = PluginMigrationHelper::loadElementLocales(array_column($flat, 'id'));
+        $linkedStatus = PluginMigrationHelper::loadElementLiveStatus(array_column($flat, 'linkedElementId'));
+        $skippedIds = [];
 
-        return PluginMigrationHelper::buildNestedTree($flat, function(array $row) use ($primarySiteId): array {
+        foreach ($flat as $index => $row) {
+            // Navkit nodes keep a title and status per site.
+            $content = PluginMigrationHelper::localizedNodeContent(
+                $locales[(int)$row['id']] ?? [],
+                $menuData['siteSettings'],
+                (string)$menuData['propagationMethod'],
+                (bool)($row['enabled'] ?? true),
+            );
+
+            if (!$content) {
+                $nodeLocales = $locales[(int)$row['id']] ?? [];
+
+                if ($nodeLocales !== []) {
+                    $title = (string)(reset($nodeLocales)['title'] ?? '');
+                    $this->warning("Skipped Navkit node “{$title}”: it only has content on sites the menu isn’t enabled for.", 1);
+                }
+
+                $skippedIds[(int)$row['id']] = true;
+
+                continue;
+            }
+
+            $row['title'] = $content['title'];
+            $row['localizedContent'] = $content;
+            $flat[$index] = $row;
+        }
+
+        $flat = PluginMigrationHelper::removeSkippedRows($flat, $skippedIds);
+
+        if ($flat === []) {
+            return [];
+        }
+
+        return PluginMigrationHelper::buildNestedTree($flat, function(array $row) use ($linkedStatus): array {
             $type = PluginMigrationHelper::mapNavkitNodeType($row['type'] ?? null);
 
             if (!$type) {
@@ -227,7 +257,7 @@ class MigrateFromNavkit extends BasePluginMigrator
                 'customAttributes' => $customAttributes,
                 'data' => is_array($data) ? $data : [],
                 'enabled' => (bool)($row['enabled'] ?? true),
-                'enabledForSite' => true,
+                'enabledForSite' => $row['localizedContent']['enabledForSite'],
             ];
 
             if ($linkedElementUid && $linkedElementType) {
@@ -245,13 +275,24 @@ class MigrateFromNavkit extends BasePluginMigrator
                 $node['url'] = $row['url'];
             }
 
-            $fieldValues = PluginMigrationHelper::loadNavkitNodeFieldValues((int)$row['id'], $primarySiteId);
+            $fieldValues = PluginMigrationHelper::loadNavkitNodeFieldValues((int)$row['id'], $row['localizedContent']['siteId']);
 
             if ($fieldValues !== []) {
                 $node['fieldValues'] = $fieldValues;
             }
 
-            return PluginMigrationHelper::finalizeNode($node, fn(string $warning) => $this->warning($warning, 1));
+            $node['sourceSiteHandle'] = $row['localizedContent']['siteHandle'];
+            $node = PluginMigrationHelper::finalizeNode($node, fn(string $warning) => $this->warning($warning, 1));
+
+            // The importer saves each override's URL settings as given, so carry the node's
+            // own (after finalizeNode() may have set a fallback URL) to every other site.
+            $urlSettings = array_intersect_key($node, array_flip(['url', 'urlSuffix', 'linkedElementSiteHandle']));
+
+            foreach ($row['localizedContent']['siteOverrides'] as $siteHandle => $override) {
+                $node['siteOverrides'][$siteHandle] = array_merge($override, $urlSettings);
+            }
+
+            return PluginMigrationHelper::applyLinkedElementSiteStatus($node, $linkedStatus[(int)($row['linkedElementId'] ?? 0)] ?? []);
         });
     }
 }

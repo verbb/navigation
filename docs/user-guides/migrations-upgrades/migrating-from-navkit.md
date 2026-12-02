@@ -42,6 +42,7 @@ php craft navigation/migrate/navkit --skip-existing
 | `rel` attribute | `customAttributes` |
 | Per-menu node custom fields | Node field values on the primary site |
 | Multi-site propagation | Per-site menu settings |
+| Node titles and status on each site | Per-site node titles and enabled state, including nodes that only exist on one site |
 
 If an element-backed node no longer has a resolvable linked element, it is converted to a **Custom URL** node and a warning is logged.
 

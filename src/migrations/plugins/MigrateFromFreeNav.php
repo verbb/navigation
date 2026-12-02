@@ -133,12 +133,12 @@ class MigrateFromFreeNav extends BasePluginMigrator
             'siteSettings' => PluginMigrationHelper::exportSiteSettings($enabledSites),
         ];
 
-        $nodes = $this->_buildNodeTree((int)$menu['id'], (int)$menu['structureId']);
+        $nodes = $this->_buildNodeTree((int)$menu['id'], (int)$menu['structureId'], $menuData);
 
         return PluginMigrationHelper::baseExportPayload($menuData, $nodes);
     }
 
-    private function _buildNodeTree(int $menuId, int $structureId): array
+    private function _buildNodeTree(int $menuId, int $structureId, array $menuData): array
     {
         // FreeNav 5.1.4 renamed url to customUrl; older tables may still use url.
         $urlColumn = Craft::$app->getDb()->columnExists('{{%freenav_nodes}}', 'customUrl') ? 'customUrl' : 'url';
@@ -157,19 +157,12 @@ class MigrateFromFreeNav extends BasePluginMigrator
                 'n.icon',
                 'n.badge',
                 'n.visibilityRules',
-                'es.title',
                 'e.enabled',
-                'enabledForSite' => 'es.enabled',
                 'se.level',
                 'se.lft',
             ])
             ->from(['n' => '{{%freenav_nodes}}'])
             ->innerJoin(['e' => '{{%elements}}'], '[[e.id]] = [[n.id]]')
-            ->innerJoin(['es' => '{{%elements_sites}}'], [
-                'and',
-                '[[es.elementId]] = [[n.id]]',
-                ['es.siteId' => Craft::$app->getSites()->getPrimarySite()->id],
-            ])
             ->leftJoin(['se' => '{{%structureelements}}'], [
                 'and',
                 '[[se.elementId]] = [[n.id]]',
@@ -192,8 +185,43 @@ class MigrateFromFreeNav extends BasePluginMigrator
             $deduped[(int)$row['id']] = $row;
         }
 
-        // FreeNav's historical parentId column was never populated.
+        // FreeNav's historical parentId column was never populated. Derive parents before
+        // skipping any rows, so a skipped node's children can't attach to its previous sibling.
         $flat = PluginMigrationHelper::attachStructureParents(array_values($deduped));
+        $locales = PluginMigrationHelper::loadElementLocales(array_column($flat, 'id'));
+        $linkedStatus = PluginMigrationHelper::loadElementLiveStatus(array_column($flat, 'linkedElementId'));
+        $skippedIds = [];
+
+        foreach ($flat as $index => $row) {
+            // FreeNav nodes keep a title and status per site. Nodes can exist only on a
+            // secondary site, such as in menus that don't propagate.
+            $content = PluginMigrationHelper::localizedNodeContent(
+                $locales[(int)$row['id']] ?? [],
+                $menuData['siteSettings'],
+                (string)$menuData['propagationMethod'],
+                (bool)($row['enabled'] ?? true),
+            );
+
+            if (!$content) {
+                $nodeLocales = $locales[(int)$row['id']] ?? [];
+
+                if ($nodeLocales !== []) {
+                    $title = (string)(reset($nodeLocales)['title'] ?? '');
+                    $this->warning("Skipped FreeNav node “{$title}”: it only has content on sites the menu isn’t enabled for.", 1);
+                }
+
+                $skippedIds[(int)$row['id']] = true;
+
+                continue;
+            }
+
+            $row['title'] = $content['title'];
+            $row['enabledForSite'] = $content['enabledForSite'];
+            $row['localizedContent'] = $content;
+            $flat[$index] = $row;
+        }
+
+        $flat = PluginMigrationHelper::removeSkippedRows($flat, $skippedIds);
 
         foreach ($flat as $row) {
             if (!empty($row['icon']) || !empty($row['badge'])) {
@@ -203,7 +231,7 @@ class MigrateFromFreeNav extends BasePluginMigrator
             }
         }
 
-        return PluginMigrationHelper::buildNestedTree($flat, function(array $row): array {
+        return PluginMigrationHelper::buildNestedTree($flat, function(array $row) use ($linkedStatus): array {
             $type = PluginMigrationHelper::mapFreeNavNodeType($row['nodeType'] ?? null);
 
             if (!$type) {
@@ -252,7 +280,18 @@ class MigrateFromFreeNav extends BasePluginMigrator
                 $node['url'] = $row['url'];
             }
 
-            return PluginMigrationHelper::finalizeNode($node, fn(string $warning) => $this->warning($warning, 1));
+            $node['sourceSiteHandle'] = $row['localizedContent']['siteHandle'];
+            $node = PluginMigrationHelper::finalizeNode($node, fn(string $warning) => $this->warning($warning, 1));
+
+            // The importer saves each override's URL settings as given, so carry the node's
+            // own (after finalizeNode() may have set a fallback URL) to every other site.
+            $urlSettings = array_intersect_key($node, array_flip(['url', 'urlSuffix', 'linkedElementSiteHandle']));
+
+            foreach ($row['localizedContent']['siteOverrides'] as $siteHandle => $override) {
+                $node['siteOverrides'][$siteHandle] = array_merge($override, $urlSettings);
+            }
+
+            return PluginMigrationHelper::applyLinkedElementSiteStatus($node, $linkedStatus[(int)($row['linkedElementId'] ?? 0)] ?? []);
         }, 'id', 'parentId');
     }
 }

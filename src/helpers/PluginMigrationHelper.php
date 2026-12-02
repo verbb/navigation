@@ -4,6 +4,7 @@ namespace verbb\navigation\helpers;
 use verbb\navigation\Navigation;
 use verbb\navigation\migrations\plugins\MigrationResult;
 use verbb\navigation\models\MenuImportResult;
+use verbb\navigation\models\MenuSettings;
 use verbb\navigation\models\MenuSiteSettings;
 use verbb\navigation\nodetypes\Asset;
 use verbb\navigation\nodetypes\Category;
@@ -308,6 +309,208 @@ class PluginMigrationHelper
         }
 
         return $settings;
+    }
+
+    /**
+     * Loads each element's `elements_sites` rows, indexed by element ID and site ID.
+     */
+    public static function loadElementLocales(array $elementIds): array
+    {
+        if ($elementIds === []) {
+            return [];
+        }
+
+        $locales = [];
+
+        $rows = (new Query())
+            ->select(['elementId', 'siteId', 'title', 'enabled'])
+            ->from(['{{%elements_sites}}'])
+            ->where(['elementId' => $elementIds])
+            ->all();
+
+        foreach ($rows as $row) {
+            $locales[(int)$row['elementId']][(int)$row['siteId']] = $row;
+        }
+
+        return $locales;
+    }
+
+    /**
+     * Element-based source plugins keep each site's node title and status in
+     * `elements_sites`. Picks the site to create the node on (the primary site when
+     * the node has content there) and returns the other sites' title and status as
+     * import overrides.
+     *
+     * Overrides are limited to the sites Navigation propagates the node to, because
+     * an override for a site without the node fails the import. `$locales` maps site
+     * IDs to `elements_sites` rows, and `$siteSettings` is the payload's menu site
+     * settings, keyed by site handle. A node disabled globally (`$enabled`) is disabled
+     * on every site, as in the source plugin. A new multi-site node is saved enabled
+     * globally with its status held per site (Node::beforeSave()), so the global flag
+     * has to be folded into each site's status here. Returns null when no site the menu is
+     * enabled for has content for the node, as Navigation can't create it anywhere.
+     */
+    public static function localizedNodeContent(array $locales, array $siteSettings, string $propagationMethod, bool $enabled = true): ?array
+    {
+        if ($locales === []) {
+            return null;
+        }
+
+        $sitesService = Craft::$app->getSites();
+        $primarySiteId = (int)$sitesService->getPrimarySite()->id;
+        $enabledSites = [];
+
+        foreach ($sitesService->getAllSites() as $site) {
+            if (!empty($siteSettings[$site->handle]['enabled'])) {
+                $enabledSites[(int)$site->id] = $site;
+            }
+        }
+
+        // Prefer the primary site, then the first site the menu is enabled for.
+        $sourceSiteId = null;
+
+        foreach (array_merge([$primarySiteId], array_keys($enabledSites)) as $siteId) {
+            if (isset($locales[$siteId], $enabledSites[$siteId])) {
+                $sourceSiteId = $siteId;
+
+                break;
+            }
+        }
+
+        if ($sourceSiteId === null) {
+            return null;
+        }
+
+        $sourceSite = $enabledSites[$sourceSiteId];
+
+        $siteOverrides = [];
+
+        foreach ($locales as $siteId => $locale) {
+            $site = $enabledSites[$siteId] ?? null;
+
+            if (!$site || $site->id === $sourceSite->id) {
+                continue;
+            }
+
+            // The same rule as Node::getSupportedSites(), applied to the node's source site.
+            $propagates = match ($propagationMethod) {
+                MenuSettings::PROPAGATION_METHOD_NONE => false,
+                MenuSettings::PROPAGATION_METHOD_SITE_GROUP => $site->groupId === $sourceSite->groupId,
+                MenuSettings::PROPAGATION_METHOD_LANGUAGE => $site->language === $sourceSite->language,
+                default => true,
+            };
+
+            if ($propagates) {
+                $siteOverrides[$site->handle] = [
+                    'title' => (string)($locale['title'] ?? ''),
+                    'enabledForSite' => $enabled && $locale['enabled'],
+                ];
+            }
+        }
+
+        $source = $locales[$sourceSiteId];
+
+        return [
+            'siteId' => $sourceSiteId,
+            'siteHandle' => $sourceSite->handle,
+            'title' => (string)($source['title'] ?? ''),
+            'enabledForSite' => $enabled && $source['enabled'],
+            'siteOverrides' => $siteOverrides,
+        ];
+    }
+
+    /**
+     * Removes the skipped rows from a flat list whose `parentId` values are already set.
+     * A skipped row's children move up to its own parent (or the root), so they keep
+     * their place in the tree. buildNestedTree() keeps a node whose parent is missing
+     * too, as a root node.
+     */
+    public static function removeSkippedRows(array $flat, array $skippedIds): array
+    {
+        if ($skippedIds === []) {
+            return $flat;
+        }
+
+        $parentIds = [];
+
+        foreach ($flat as $row) {
+            $parentIds[(int)$row['id']] = $row['parentId'] ?? null;
+        }
+
+        $kept = [];
+
+        foreach ($flat as $row) {
+            if (isset($skippedIds[(int)$row['id']])) {
+                continue;
+            }
+
+            $parentId = $row['parentId'] ?? null;
+
+            while ($parentId !== null && isset($skippedIds[(int)$parentId])) {
+                $parentId = $parentIds[(int)$parentId] ?? null;
+            }
+
+            $row['parentId'] = $parentId;
+            $kept[] = $row;
+        }
+
+        return $kept;
+    }
+
+    /**
+     * Whether each element is live (enabled, and enabled for the site) on each site it
+     * has content for, indexed by element ID and site ID.
+     */
+    public static function loadElementLiveStatus(array $elementIds): array
+    {
+        $elementIds = array_values(array_unique(array_filter(array_map('intval', $elementIds))));
+
+        if ($elementIds === []) {
+            return [];
+        }
+
+        $rows = (new Query())
+            ->select(['es.elementId', 'es.siteId', 'e.enabled', 'enabledForSite' => 'es.enabled'])
+            ->from(['es' => '{{%elements_sites}}'])
+            ->innerJoin(['e' => '{{%elements}}'], '[[e.id]] = [[es.elementId]]')
+            ->where(['es.elementId' => $elementIds])
+            ->all();
+
+        $status = [];
+
+        foreach ($rows as $row) {
+            $status[(int)$row['elementId']][(int)$row['siteId']] = (bool)$row['enabled'] && (bool)$row['enabledForSite'];
+        }
+
+        return $status;
+    }
+
+    /**
+     * Navigation disables a new element node on each site where the element version it
+     * links to isn't live (Node::_applyLinkedElementStatuses()). Site overrides are saved
+     * after the node exists, so they miss that check. Applies the same rule to them:
+     * the version on the override's linked site, else the site itself, else the one the
+     * node links to on its source site. `$liveBySite` comes from loadElementLiveStatus().
+     */
+    public static function applyLinkedElementSiteStatus(array $node, array $liveBySite): array
+    {
+        if (empty($node['linkedElementUid']) || empty($node['siteOverrides'])) {
+            return $node;
+        }
+
+        $sitesService = Craft::$app->getSites();
+        $ownerSiteHandle = $node['linkedElementSiteHandle'] ?? $node['sourceSiteHandle'] ?? null;
+        $ownerSiteId = $ownerSiteHandle ? $sitesService->getSiteByHandle($ownerSiteHandle)?->id : null;
+
+        foreach ($node['siteOverrides'] as $siteHandle => $override) {
+            $linkedSiteHandle = $override['linkedElementSiteHandle'] ?? $siteHandle;
+            $linkedSiteId = $sitesService->getSiteByHandle((string)$linkedSiteHandle)?->id;
+            $live = $liveBySite[(int)$linkedSiteId] ?? $liveBySite[(int)$ownerSiteId] ?? true;
+
+            $node['siteOverrides'][$siteHandle]['enabledForSite'] = !empty($override['enabledForSite']) && $live;
+        }
+
+        return $node;
     }
 
     public static function singleSiteEnabled(int $siteId): array
