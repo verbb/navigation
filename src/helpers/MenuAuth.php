@@ -8,10 +8,12 @@ use verbb\navigation\models\MenuSettings;
 use verbb\navigation\nodetypes\Dynamic;
 
 use Craft;
+use craft\controllers\DeleteElementsController;
 use craft\controllers\StructuresController;
 use craft\db\Query;
 use craft\elements\db\AssetQuery;
 use craft\elements\User;
+use craft\helpers\App;
 use craft\helpers\ElementHelper;
 use craft\web\Controller;
 
@@ -340,6 +342,21 @@ class MenuAuth
             && Navigation::$plugin->getBuildSessions()->canAuthorPendingNode($node, (int)$user->id);
     }
 
+    /**
+     * Deleting a node with its descendants removes the whole subtree. Craft skips descendants the
+     * user can't delete, which would leave another editor's unsaved nodes behind and promote them.
+     * Callers refuse it instead, as the builder's own delete with descendants and subtree moves do.
+     */
+    public static function canDeleteWithDescendants(?User $user, Node $node): bool
+    {
+        // Without staging there is no unsaved work in the menu to protect.
+        if (!Navigation::$plugin->getBuildSessions()->isStagingEnabled()) {
+            return true;
+        }
+
+        return self::_canMoveDescendants($user, $node);
+    }
+
     public static function canAuthorDynamicSource(Node $node, User $user): bool
     {
         $provider = Navigation::$plugin->getDynamicSources()->getProviderClassForNode($node);
@@ -438,6 +455,52 @@ class MenuAuth
         foreach ($nodes as $candidate) {
             if (!self::canMoveNode($user, $candidate)) {
                 throw new ForbiddenHttpException('User is not authorized to move this node.');
+            }
+        }
+    }
+
+    /** Refuse Craft's native delete with descendants for nodes with another editor's unsaved nodes beneath. */
+    public static function requireNativeDeleteAction(ActionEvent $event): void
+    {
+        $controller = $event->action->controller;
+
+        if (!$controller instanceof DeleteElementsController || $event->action->id !== 'delete') {
+            return;
+        }
+
+        // Read the parameters the way the controller does. Single node deletes keep Craft's behaviour.
+        $request = Craft::$app->getRequest();
+        $elementType = $request->getParam('elementType');
+        $elementIds = $request->getParam('elementIds');
+        $hardDelete = App::normalizeBooleanValue($request->getParam('hardDelete')) ?? false;
+
+        if ($hardDelete || !$request->getParam('withDescendants') || !is_array($elementIds)
+            || !is_string($elementType) || !is_a($elementType, Node::class, true)
+            || !Navigation::$plugin->getBuildSessions()->isStagingEnabled()) {
+            return;
+        }
+
+        $user = Craft::$app->getUser()->getIdentity();
+
+        if (!$user) {
+            return; // Craft rejects the request itself.
+        }
+
+        $elementsService = Craft::$app->getElements();
+        $nodes = Node::find()
+            ->id(array_map(fn($id) => (int)$id, $elementIds))
+            ->siteId($request->getParam('siteId') ?? '*')
+            ->status(null)
+            ->all();
+
+        foreach ($nodes as $node) {
+            // Craft skips nodes the user can't delete, so only check the ones it would delete.
+            if (!$elementsService->canView($node, $user) || !$elementsService->canDelete($node, $user)) {
+                continue;
+            }
+
+            if (!self::canDeleteWithDescendants($user, $node)) {
+                throw new BadRequestHttpException(Craft::t('navigation', 'Couldn’t delete the node with its descendants, because another editor has unsaved changes beneath it.'));
             }
         }
     }
@@ -564,7 +627,21 @@ class MenuAuth
             return true;
         }
 
-        foreach ($current->getDescendants()->status(null)->all() as $descendant) {
+        return self::_canMoveDescendants($user, $current);
+    }
+
+    /** Whether the user may change the structure of every node beneath this one, at any status. */
+    private static function _canMoveDescendants(?User $user, Node $node): bool
+    {
+        // Query directly, since a node from an index action may carry eager-loaded descendants.
+        $descendants = Node::find()
+            ->descendantOf($node)
+            ->menuId($node->menuId)
+            ->siteId($node->siteId)
+            ->status(null)
+            ->all();
+
+        foreach ($descendants as $descendant) {
             if (!self::canMoveNode($user, $descendant)) {
                 return false;
             }

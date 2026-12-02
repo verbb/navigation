@@ -32,6 +32,7 @@ use craft\base\Plugin;
 use craft\console\Application as ConsoleApplication;
 use craft\console\Controller as ConsoleController;
 use craft\console\controllers\ResaveController;
+use craft\controllers\DeleteElementsController;
 use craft\controllers\StructuresController;
 use craft\events\ConfigEvent;
 use craft\events\DefineConsoleActionsEvent;
@@ -61,6 +62,7 @@ use craft\services\Sites;
 use craft\services\Structures;
 use craft\services\UserPermissions;
 use craft\services\Volumes;
+use craft\web\Controller as WebController;
 use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
 
@@ -243,6 +245,10 @@ class Navigation extends Plugin
 
         // Craft's structure capability is menu-wide; native requests still need current site/node grants.
         Event::on(StructuresController::class, StructuresController::EVENT_BEFORE_ACTION, [MenuAuth::class, 'requireNativeStructureAction']);
+
+        // Craft's delete with descendants skips nodes it can't delete. Refuse it rather than strand another editor's unsaved nodes.
+        // The controller only exists from Craft 5.10, so take the event name from its base class. `::class` doesn't autoload.
+        Event::on(DeleteElementsController::class, WebController::EVENT_BEFORE_ACTION, [MenuAuth::class, 'requireNativeDeleteAction']);
 
         // Handle validation of max levels when dragging items across levels in structure
         Event::on(Structures::class, Structures::EVENT_BEFORE_INSERT_ELEMENT, [$this->getNodes(), 'onMoveElement']);

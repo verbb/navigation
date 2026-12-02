@@ -1,8 +1,9 @@
 <?php
 namespace verbb\navigation\elementactions;
 
-use verbb\navigation\elements\Node;
 use verbb\navigation\Navigation;
+use verbb\navigation\elements\Node;
+use verbb\navigation\helpers\MenuAuth;
 
 use Craft;
 use craft\base\ElementAction;
@@ -118,6 +119,21 @@ JS, [
                     ],
                 ])
                 ->orderBy(['structureelements.lft' => SORT_DESC]);
+
+            // The loop below skips descendants this user can't delete. Check every subtree before
+            // staging anything, so another editor's unsaved nodes aren't left behind and promoted.
+            foreach ((clone $query)->all() as $element) {
+                if (
+                    $element instanceof Node
+                    && $elementsService->canView($element, $user)
+                    && $elementsService->canDelete($element, $user)
+                    && !MenuAuth::canDeleteWithDescendants($user, $element)
+                ) {
+                    $this->setMessage(Craft::t('navigation', 'Couldn’t delete the node with its descendants, because another editor has unsaved changes beneath it.'));
+
+                    return false;
+                }
+            }
         }
 
         $menuId = null;

@@ -79,6 +79,7 @@ return [
   'Node{plural} staged for deletion. Publish menu to apply.' => 'Node{plural} staged for deletion. Save menu to apply.',
   'Node{plural} staged for deletion. Save menu to apply.' => 'Node{plural} staged for deletion. Save menu to apply.',
   'Couldn’t stage node for deletion.' => 'Couldn’t stage node for deletion.',
+  'Couldn’t delete the node with its descendants, because another editor has unsaved changes beneath it.' => 'Couldn’t delete the node with its descendants, because another editor has unsaved changes beneath it.',
   'Discard all unpublished changes to this menu?' => 'Discard all unsaved changes to this menu?',
   'Discard all unsaved changes to this menu?' => 'Discard all unsaved changes to this menu?',
   'Dynamic' => 'Dynamic',
