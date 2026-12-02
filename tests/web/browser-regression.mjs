@@ -205,6 +205,35 @@ try {
   await page.locator('[data-node-id="4"] pk-checkbox').click({ modifiers: ['Shift'] });
   assert.deepEqual(await selectedNodeIds(), [1, 2, 3, 4], 'Expanded descendants must join the visible range');
 
+  // The nested fixture allows three levels. A drop on a row's middle band nests the dragged node inside it.
+  const dropOnRowMiddle = async (sourceId, targetId) => {
+    const handle = page.locator(`[data-node-id="${sourceId}"] [draggable="true"][aria-label="Drag to reorder"]`);
+    const row = page.locator(`[data-node-id="${targetId}"]`);
+    const transfer = await page.evaluateHandle(() => new DataTransfer());
+    await handle.dispatchEvent('dragstart', { dataTransfer: transfer });
+    const rowBox = await row.boundingBox();
+    const point = { dataTransfer: transfer, clientX: rowBox.x + 200, clientY: rowBox.y + rowBox.height / 2 };
+    await row.dispatchEvent('dragover', point);
+    await row.dispatchEvent('drop', point);
+    await handle.dispatchEvent('dragend', { dataTransfer: transfer });
+  };
+  const nodeLevels = () => page.evaluate(() => Object.fromEntries(window.boundary.store.getState().nodes.map(node => [node.id, node.level])));
+  await page.goto(`http://127.0.0.1:${server.address().port}?nested=1`);
+  await page.locator('[data-node-id="3"]').waitFor();
+  await dropOnRowMiddle(7, 4);
+  await page.waitForFunction(() => window.boundary.store.getState().nodes.find(node => node.id === 7)?.parentId === 4);
+  assert.equal((await nodeLevels())[7], 3, 'A leaf must still nest inside a second-level node');
+  await page.goto(`http://127.0.0.1:${server.address().port}?nested=1`);
+  await page.locator('[data-node-id="3"]').waitFor();
+  await dropOnRowMiddle(7, 3);
+  await page.waitForTimeout(250);
+  assert.ok(Math.max(...Object.values(await nodeLevels())) <= 3, 'A node at the max level must not accept children');
+  await page.goto(`http://127.0.0.1:${server.address().port}?nested=1`);
+  await page.locator('[data-node-id="3"]').waitFor();
+  await dropOnRowMiddle(5, 4);
+  await page.waitForTimeout(250);
+  assert.ok(Math.max(...Object.values(await nodeLevels())) <= 3, 'A dragged branch must not push its descendants past the max level');
+
   await page.goto(`http://127.0.0.1:${server.address().port}?controls=1&long-tree=1`);
   await page.evaluate(() => {
     const header = document.createElement('header');

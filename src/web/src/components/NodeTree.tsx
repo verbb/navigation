@@ -73,6 +73,7 @@ export function NodeTree() {
   const treeNodeIds = useMemo(() => new Set(treeNodes.map((node) => node.id)), [treeNodes]);
   const nodeMap = useMemo(() => new Map(allNodes.map((node) => [node.id, node])), [allNodes]);
   const childrenMap = useMemo(() => buildNavigationTreeChildrenMap(treeNodes), [treeNodes]);
+  const allChildrenMap = useMemo(() => buildNavigationTreeChildrenMap(allNodes), [allNodes]);
 
   const expandedItems = useMemo(
     () => getExpandedTreeItemIds(treeNodes, collapsedNodeIds),
@@ -171,28 +172,17 @@ export function NodeTree() {
     // Top/bottom edge bands for insert-line; middle band is drop-as-child (default 0.3).
     reorderAreaPercentage: 0.2,
     openOnDropDelay: 500,
+    // Overrides the library's folder check, so drop-as-child targets need the depth limit too.
+    // The target item is always the new parent, and the root item has level 0.
     canDrop: (items, target) => {
-      if ('dragLineLevel' in target) {
-        const targetLevel = target.dragLineLevel + 1;
-        const draggedRoot = items[0];
-        const draggedNode = draggedRoot?.getItemData();
-
-        if (!draggedNode) {
-          return true;
-        }
-
-        const subtreeDepth = getSubtreeDepthFromMap(
-          childrenMap,
-          draggedRoot.getId(),
-          draggedNode.level,
-        );
-
-        if (maxLevels !== null && targetLevel + subtreeDepth - 1 > maxLevels) {
-          return false;
-        }
+      if (maxLevels === null) {
+        return true;
       }
 
-      return true;
+      const parentLevel = target.item.getItemData()?.level ?? 0;
+
+      // Measure against every node, as a status filter can hide deeper descendants.
+      return items.every((item) => parentLevel + getSubtreeDepthFromMap(allChildrenMap, item.getId()) <= maxLevels);
     },
     canDrag: (items) => items.every((item) => !item.getItemData()?.pendingDelete),
     createForeignDragObject: (items) => ({
@@ -374,7 +364,6 @@ function HeadlessTreeRow({
 function getSubtreeDepthFromMap(
   childrenMap: Record<string, string[]>,
   rootId: string,
-  rootLevel: number,
 ): number {
   const childIds = childrenMap[rootId] ?? [];
 
@@ -382,11 +371,5 @@ function getSubtreeDepthFromMap(
     return 1;
   }
 
-  return 1 + Math.max(
-    ...childIds.map((childId) => {
-      const childLevel = rootLevel + 1;
-
-      return getSubtreeDepthFromMap(childrenMap, childId, childLevel);
-    }),
-  );
+  return 1 + Math.max(...childIds.map((childId) => getSubtreeDepthFromMap(childrenMap, childId)));
 }
