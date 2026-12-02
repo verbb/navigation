@@ -40,6 +40,8 @@
 - Fixed Menu plugin migrations clearing node URLs and URL suffixes on every site except the one each node was created on.
 - Fixed Free Nav and Navkit migrations only reading each node’s primary-site title and status, so nodes on other sites got the primary site’s title and were always enabled.
 - Added the `customLinkAttributes` GraphQL node field, which returns only the custom attributes Navigation renders on the node’s link, with their values rendered.
+- Fixed no linked node ever being current or active, and a home node being current or active on every page, when Craft shows `index.php` in URLs.
+- Changed active state to ignore query strings on node URLs as well as on the page’s URL, so a node whose URL or URL suffix adds a query, such as `?ref=nav`, is now current on its page. Nodes that differ only by their query are all current on that page.
 
 ## 4.2.0 - 2026-11-29
 

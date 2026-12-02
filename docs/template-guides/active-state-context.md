@@ -12,7 +12,7 @@ Active state is always computed **after** cache hits and is **skipped** in the C
 | Active | `node.getActive()` | Open branch / `.active` on parent |
 | Has active child | `node.hasActiveChild()` | Open submenu, chevron icon |
 
-**Current** is an exact URL match (including `urlSuffix`). **Active** is true when the node is current, when any descendant nav node is current, or when path-section matching applies. **Has active child** is true when a descendant **nav node** — not just a URL under the parent path — is current.
+**Current** is an exact URL match (including `urlSuffix`). Query strings are ignored on both the page’s URL and the node’s URL, so a node whose URL or `urlSuffix` adds a query, such as `?ref=nav`, is current on its page. Nodes that differ only by their query, such as `?type=news` and `?type=events`, are all current on that page. **Active** is true when the node is current, when any descendant nav node is current, or when path-section matching applies. **Has active child** is true when a descendant **nav node** — not just a URL under the parent path — is current.
 
 **Path-section matching** covers URLs that sit under a node’s path when no child nav item exists for that page. The `/news` node is active on `/news/article-slug` even if the article is not in the menu.
 

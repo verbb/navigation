@@ -214,9 +214,9 @@ class ActiveMatcher extends Component
     {
         $request = Craft::$app->getRequest();
         $pageTrigger = Craft::$app->getConfig()->getGeneral()->getPageTrigger();
-        // Drop the query string before trimming, so `/about/?x=1` and `/?utm_source=x` lose their
-        // trailing slash like `/about/` and `/` do. Custom node URLs are decoded the same way.
-        $currentUrl = preg_replace('/[?#].*/s', '', $request->getAbsoluteUrl());
+        // Browsers don't send a fragment, but drop one in case. The query string is dropped while
+        // normalizing, the same way as for node URLs. Custom node URLs are decoded the same way.
+        $currentUrl = preg_replace('/#.*/s', '', $request->getAbsoluteUrl());
         $currentUrl = $this->_normalizeUrlString($currentUrl);
 
         if (!str_starts_with($pageTrigger, '?')) {
@@ -381,6 +381,12 @@ class ActiveMatcher extends Component
             return null;
         }
 
+        // A Custom URL that is only a query, such as `?sort=asc`, resolves against the site's
+        // home page. With queries ignored it would match the home page, so it never matches.
+        if (str_starts_with($nodeUrl, '?')) {
+            return null;
+        }
+
         // Element URLs come from Craft already decoded. Only URLs an editor typed or pasted,
         // such as Custom node URLs copied from the address bar, can be percent-encoded.
         return $this->_normalizeNodeUrl($node, $nodeUrl, $request, !$node->isElement());
@@ -460,10 +466,72 @@ class ActiveMatcher extends Component
      * Trims and lowercases a URL for comparison. Decoding is for URLs in the form a browser sends,
      * like the current request, which Craft decodes before routing (`+` becomes a space). Element
      * URLs are already decoded, so decoding them again would break URIs that contain `+` or `%`.
+     *
+     * The query string is dropped, because it doesn't change the page. That applies to the current
+     * URL and node URLs alike, so a node whose URL or URL suffix has a query matches its page, and
+     * `/about/?x=1` and `/?utm_source=x` lose their trailing slash like `/about/` and `/` do. A
+     * fragment is kept as it was. Without pretty URLs, the page is the path parameter after the
+     * script name, so that is put back as the path first.
      */
     private function _normalizeUrlString(string $url, bool $decode = true): string
     {
-        return strtolower(trim($decode ? urldecode($url) : $url, '/'));
+        // Anything after `#` belongs to the fragment, even a `?`, so split that off first.
+        [$url, $fragment] = array_pad(explode('#', $url, 2), 2, null);
+        [$url, $query] = array_pad(explode('?', $url, 2), 2, null);
+        [$url, $path] = $this->_splitScriptNamePath($url, (string)$query);
+
+        if ($decode) {
+            $url = urldecode($url);
+            $fragment = $fragment !== null ? urldecode($fragment) : null;
+        }
+
+        // The path parameter is decoded once already, so it's added after decoding the rest.
+        if ($path !== null && trim($path, '/') !== '') {
+            $url = rtrim($url, '/') . '/' . trim($path, '/');
+        }
+
+        if ($fragment !== null) {
+            $url .= '#' . $fragment;
+        }
+
+        return strtolower(trim($url, '/'));
+    }
+
+    /**
+     * Without pretty URLs, Craft generates URLs like `https://site/index.php?p=news/article`. This
+     * removes the script name from such a URL and returns the decoded path parameter alongside it,
+     * so the URL compares like `https://site/news/article`. The site's home page is the script
+     * name with no path parameter, which compares like `https://site`. Other URLs are unchanged.
+     */
+    private function _splitScriptNamePath(string $url, string $query): array
+    {
+        $generalConfig = Craft::$app->getConfig()->getGeneral();
+        $pathParam = (string)$generalConfig->pathParam;
+
+        // The same condition `UrlHelper` uses to put the path in a query parameter.
+        if ($generalConfig->omitScriptNameInUrls || $generalConfig->usePathInfo || !$pathParam) {
+            return [$url, null];
+        }
+
+        // `UrlHelper` uses the request's script file name, such as `index.php`.
+        $scriptName = '/' . strtolower(basename(Craft::$app->getRequest()->getScriptUrl()));
+
+        if (!str_ends_with(strtolower($url), $scriptName)) {
+            return [$url, null];
+        }
+
+        $url = substr($url, 0, -strlen($scriptName));
+
+        foreach (explode('&', $query) as $param) {
+            [$name, $value] = array_pad(explode('=', $param, 2), 2, '');
+
+            if (strtolower(urldecode($name)) === strtolower($pathParam)) {
+                // A URL suffix appended with its own `?` ends up in this value, so stop there.
+                return [$url, urldecode(explode('?', $value, 2)[0])];
+            }
+        }
+
+        return [$url, null];
     }
 
     /**
