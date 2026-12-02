@@ -8,7 +8,7 @@ Start with a working menu and [Blitz configured to cache your pages](https://put
 
 | Layer | What it caches | Invalidates when |
 | --- | --- | --- |
-| **Navigation tree cache** | Serialised node trees for menu queries | Menu/node save, linked element changes, Dynamic source changes, `invalidateCache()` |
+| **Navigation tree cache** | Serialised node trees for menu queries | Menu/node save, linked element title, URL or status changes, Dynamic source changes, `invalidateCache()` |
 | **Blitz (or similar)** | Full page HTML | Tag-based rules, manual purge, your integration hooks |
 
 Navigation's active/current flags are computed **after** a tree cache hit on each request — so a Blitz-cached page still highlights correctly **as long as the cached HTML is regenerated** when menu **content** (titles, URLs, structure) changes.
@@ -76,7 +76,7 @@ That clears Navigation's tree cache. Pair it with Blitz refresh logic if pages a
 
 ## Dynamic Nodes and Linked Elements
 
-Navigation cache tags include source identifiers for **Dynamic** nodes (`navigation:section:{uid}`, etc.). Linked element updates invalidate affected menus. Ensure Blitz rules also refresh when those tags fire if entries change titles or URLs shown in the nav.
+Navigation cache tags include source identifiers for **Dynamic** nodes (`navigation:section:{uid}`, etc.). Saving a linked element invalidates the menus that link to it when its title, URL or status changes. Saves that change only other content, such as a field your template outputs through `node.element`, don't invalidate Navigation’s cache, because the cache doesn't store that content. Pages that show it rely on Blitz’s own refresh for that element. Ensure Blitz rules also refresh when Navigation’s tags fire if entries change titles or URLs shown in the nav.
 
 ## Debugging Stale Menus
 

@@ -210,6 +210,7 @@ class Nodes extends Component
             }
 
             $node->data = $dataById[$node->id] ?? $node->data;
+            $storedState = $this->_linkedNodeSyncState($node);
             $returnedToSite = false;
             $returnedElementEnabled = true;
 
@@ -295,6 +296,12 @@ class Nodes extends Component
                         $node->setEnabledForSite(true);
                     }
                 }
+            }
+
+            // Most source saves change nothing a link stores. Saving the node anyway would clear its
+            // menu's cache on every save of a page the menu links to.
+            if (!$returnedToSite && $this->_linkedNodeSyncState($node) === $storedState) {
+                continue;
             }
 
             try {
@@ -847,6 +854,11 @@ class Nodes extends Component
         }
 
         return array_values(array_unique($values));
+    }
+
+    private function _linkedNodeSyncState(NodeElement $node): array
+    {
+        return [$node->title, $node->getRawUrl(), $node->enabled, $node->getEnabledForSite(), $node->data];
     }
 
     private function _canSyncLinkedNode(NodeElement $node): bool

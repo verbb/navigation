@@ -12,6 +12,7 @@
 - Fixed node queries for several menus or none, such as `craft.navigation.nodes().level(1)` or GraphQL `navigationNodes` without a menu handle, reading the structure data of every structure on the site.
 - Fixed `craft.navigation.render()` and node queries using `withLinkedElements()` never using the menu cache. Linked elements are still loaded fresh on each request.
 - Fixed a node query no longer using the menu cache once it had run, such as `query.all()` after `query.exists()`.
+- Fixed saving an entry that a menu links to re-saving the menu’s linked nodes and clearing its cache when nothing the nodes store had changed.
 - Fixed the `invalidateNavigationCache` event firing a second time for the revision Craft saves alongside an entry.
 - Fixed cached menus not marking a linked entry’s node as current after a parent entry’s slug change moved the entry to a new URL.
 - Fixed users with the “View products” permission for a product type being unable to add or edit Products Dynamic nodes for it on Commerce 5.7 and later, and the deprecation warning those permission checks logged.
