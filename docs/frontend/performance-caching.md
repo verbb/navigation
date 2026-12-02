@@ -64,7 +64,25 @@ Open **Navigation → Settings → Performance** to choose how Navigation caches
 
 Caching is limited to supported menu-scoped query shapes. Additional filters such as search or arbitrary ordering can bypass it. Queries that request linked elements or menus through loading flags also bypass it. Control-panel, console, and preview reads do not use the public tree cache.
 
-Active and current flags are resolved for the current request after the tree loads, including after a cache hit. Cached structure can therefore be reused across pages without reusing their highlights. An outer HTML cache still stores the rendered highlights for its own page URL.
+Active and current flags are resolved for the current request after the tree loads, including after a cache hit. Cached structure can therefore be reused across pages without reusing their highlights. An outer HTML cache still stores the rendered highlights for its own page URL, unless you key it as shown below.
+
+## Cache the Rendered Menu
+
+The tree cache saves the node queries, but the menu is still rendered on every request. Wrapping it in Craft’s `{% cache %}` tag keys it by URL by default, so every page writes its own copy of the same menu.
+
+Most pages render an identical menu: only the pages that are in the menu, or under a path-active node, change its active state. Key the cache on `activeStateKey()` and it is shared by every page with the same active state:
+
+```twig
+{% cache globally using key craft.navigation.context('mainMenu').activeStateKey() %}
+    {% include '_partials/main-menu' %}
+{% endcache %}
+```
+
+This stores one copy for pages outside the menu and one for each distinct active state, per site. Craft already scopes template caches to the current site. Once the tree cache is warm, computing the key runs no queries for stored nodes; Dynamic nodes still load their projected children on each request.
+
+Pass `context()` the same criteria as the query that renders the menu. A context narrowed to `level: 1` cannot tell apart pages that only differ in their deeper nodes, so they would share a cached menu with the wrong highlights.
+
+Node saves invalidate the cached HTML through Craft’s element cache tags. Add anything else the menu varies by to the key, such as the logged-in user or a request parameter.
 
 ## Refresh Cached Menus
 

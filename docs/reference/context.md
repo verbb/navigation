@@ -31,6 +31,16 @@ Returns every node that is active for the current page, meaning nodes that match
 :::
 
 ::: reference
+### `activeStateKey()`
+
+**Returns:** `string`
+
+Returns a key that changes only when the menu’s current or active nodes change, such as `mainMenu:current=12:active=10,12`. Pages outside the menu all share one key. Use it in a template cache key to cache a rendered menu once per active state instead of once per URL; see [Cache the Rendered Menu](/frontend/performance-caching#cache-the-rendered-menu).
+
+The key reflects `Node::EVENT_NODE_ACTIVE` overrides, as `getActive()` does, and only covers the nodes this context was resolved with, so pass the same criteria as the menu you render. It does not include the site: Craft’s `{% cache %}` tag scopes keys per site, but add the site yourself when using the key in any other cache.
+:::
+
+::: reference
 ### `parent()`
 
 **Returns:** [Node](/reference/node)`|`[Projected Node](/reference/projected-node)`|null`
