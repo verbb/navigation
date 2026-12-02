@@ -134,6 +134,12 @@ class NodeInterface extends Structure
                     'type' => Type::listOf(CustomAttributeGenerator::generateType()),
                     'description' => 'Any additional custom attributes for the node.',
                 ],
+                'customLinkAttributes' => [
+                    'name' => 'customLinkAttributes',
+                    'type' => Type::listOf(CustomAttributeGenerator::generateType()),
+                    'description' => 'The node’s custom attributes as Navigation’s link rendering outputs them, with values rendered and unsupported attribute names removed.',
+                    'resolve' => fn(mixed $node) => $node instanceof Node ? self::_customLinkAttributeRows($node) : [],
+                ],
                 'data' => [
                     'name' => 'data',
                     'type' => Type::string(),
@@ -193,5 +199,30 @@ class NodeInterface extends Structure
             ],
             GqlDeprecatedFields::nodeInterfaceFields(),
         ), self::getName());
+    }
+
+    /**
+     * Returns the custom attributes the node's link markup renders, as `{ attribute, value }`
+     * rows. Reusing `getCustomLinkAttributes()` keeps one attribute policy for Twig and GraphQL,
+     * so headless front ends get the same set as `render()` and `node.link`.
+     */
+    private static function _customLinkAttributeRows(Node $node): array
+    {
+        $rows = [];
+
+        foreach ($node->getCustomLinkAttributes() as $attribute => $value) {
+            // The link helpers keep `class` as a list for Yii's tag rendering, which joins it
+            // with spaces. Do the same so the row's value is the string the markup contains.
+            if ($attribute === 'class' && is_array($value)) {
+                $value = implode(' ', array_filter($value));
+            }
+
+            $rows[] = [
+                'attribute' => $attribute,
+                'value' => $value,
+            ];
+        }
+
+        return $rows;
     }
 }

@@ -53,11 +53,13 @@ class ProjectedNodeType implements GeneratorInterface
                         ? fn(ProjectedNode $node) => $node->parent ? $resolve($node->parent) : null
                         : fn() => null;
                 }
+
                 unset($field);
 
                 foreach (['uid', 'siteId', 'uri'] as $name) {
                     $fields[$name]['resolve'] = fn(ProjectedNode $node) => $node->$name;
                 }
+
                 $fields['siteHandle']['resolve'] = fn(ProjectedNode $node) => Craft::$app->getSites()->getSiteById($node->siteId)?->handle;
                 $fields['language']['resolve'] = fn(ProjectedNode $node) => Craft::$app->getSites()->getSiteById($node->siteId)?->language;
 
@@ -146,6 +148,12 @@ class ProjectedNodeType implements GeneratorInterface
                     'customAttributes' => [
                         'name' => 'customAttributes',
                         'type' => Type::listOf(CustomAttributeGenerator::generateType()),
+                        'resolve' => fn() => [],
+                    ],
+                    'customLinkAttributes' => [
+                        'name' => 'customLinkAttributes',
+                        'type' => Type::listOf(CustomAttributeGenerator::generateType()),
+                        // Projected links render no custom attributes.
                         'resolve' => fn() => [],
                     ],
                     'data' => [

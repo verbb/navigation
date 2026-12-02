@@ -121,7 +121,7 @@ To render links with their own attributes, request the node’s settings along w
     level
     newWindow
     classes
-    customAttributes {
+    customLinkAttributes {
       attribute
       value
     }
@@ -145,7 +145,7 @@ To render links with their own attributes, request the node’s settings along w
         "level": 1,
         "newWindow": "",
         "classes": "nav-about",
-        "customAttributes": [
+        "customLinkAttributes": [
           {
             "attribute": "data-track",
             "value": "about"
@@ -161,8 +161,10 @@ To render links with their own attributes, request the node’s settings along w
 }
 ```
 
+`customLinkAttributes` returns the same custom attributes Navigation’s Twig helpers, such as `render()` and `node.link`, add to the link. Values such as `{site.handle}` are already rendered, empty values are left out, and only `data-*` and `aria-*` attributes plus `accesskey`, `class`, `dir`, `id`, `lang`, `rel`, `role`, `tabindex` and `title` are returned. You can apply each row to the link as it is. The node’s URL, classes and new-window setting have their own fields, so add those yourself.
+
 ::: warning
-`customAttributes` returns each row exactly as the editor entered it. Navigation’s Twig helpers, such as `render()` and `node.link`, only output `data-*` and `aria-*` attributes plus `accesskey`, `class`, `dir`, `id`, `lang`, `rel`, `role`, `tabindex` and `title`, and drop anything else, including `on…` event handlers, `style` and `href`. GraphQL doesn’t filter them. Anyone who can edit the menu can add these rows, so if your front end turns them into HTML attributes, apply the same allowlist.
+`customAttributes` returns each row exactly as the editor entered it, including names Navigation never outputs, such as `on…` event handlers, `style` and `href`, and values with unrendered `{…}` tokens. Anyone who can edit the menu can add these rows, so use `customLinkAttributes` when your front end turns them into HTML attributes.
 :::
 
 Nodes from a Dynamic node are generated when the menu is read and return as the `ProjectedNavigationNode` type, with `isProjected` set to `true`. Use `__typename` or `isProjected` to tell them apart from saved nodes.

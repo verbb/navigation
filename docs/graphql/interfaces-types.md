@@ -31,7 +31,15 @@ The extra CSS classes an editor gave this node, as a space-separated string. It�
 
 **Type:** `[NodeCustomAttribute]`
 
-The extra HTML attributes an editor gave this node, each as a [NodeCustomAttribute](#the-nodecustomattribute-type) with an `attribute` name and a `value`. It’s an empty list when none are set. Values are returned exactly as entered, without the filtering Navigation’s Twig helpers apply, so filter attribute names before rendering them. See [Queries](/graphql/queries) for the allowlist.
+The extra HTML attributes an editor gave this node, each as a [NodeCustomAttribute](#the-nodecustomattribute-type) with an `attribute` name and a `value`. It’s an empty list when none are set. Rows are returned exactly as entered, including attributes Navigation never outputs and unrendered `{…}` tokens. To render the attributes on a link, use [customLinkAttributes](#customlinkattributes) instead.
+:::
+
+::: reference
+#### `customLinkAttributes`
+
+**Type:** `[NodeCustomAttribute]`
+
+The node’s custom attributes as Navigation’s Twig helpers, such as `render()` and `node.link`, add them to the link, each as a [NodeCustomAttribute](#the-nodecustomattribute-type). Values are rendered, empty values are left out, and attribute names outside Navigation’s allowlist, such as `on…` event handlers, `style` and `href`, are removed. It’s an empty list when no attribute is left. [Queries](/graphql/queries) lists the attributes it keeps.
 :::
 
 ::: reference
@@ -247,7 +255,7 @@ Nodes a Dynamic node generates when the menu is read use this type. It implement
 | `menuId`, `menuHandle`, `menuName`, `typeLabel` | Values from the Dynamic node that generated it. |
 | `type` | Always `verbb\navigation\nodetypes\Dynamic`. |
 | `parent`, `children` | The node’s parent and any nested projected children. |
-| `customAttributes` | Always an empty list. |
+| `customAttributes`, `customLinkAttributes` | Always an empty list. |
 | Every other field | `null`, including `classes`, `urlSuffix`, `newWindow`, `data`, `dateCreated`, `dateUpdated` and `structureId`. |
 
 Use `__typename` or `isProjected` when your frontend renders projected and saved nodes differently.
@@ -268,7 +276,7 @@ Use `__typename` or `isProjected` when your frontend renders projected and saved
 
 ### The `NodeCustomAttribute` Type
 
-One extra HTML attribute on a node, returned by the `customAttributes` field.
+One extra HTML attribute on a node, returned by the `customAttributes` and `customLinkAttributes` fields.
 
 ::: reference
 #### `attribute`
@@ -283,7 +291,7 @@ The attribute’s name, such as `data-track` or `aria-label`.
 
 **Type:** `String`
 
-The attribute’s value.
+The attribute’s value. From `customLinkAttributes`, it’s the rendered value the link uses.
 :::
 
 ## Menu Types

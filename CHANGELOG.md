@@ -39,6 +39,7 @@
 - Fixed plugin migrations copying custom URLs that use environment variables or aliases without notice. Navigation doesn’t expand these, so each one now logs a warning to update it after migrating.
 - Fixed Menu plugin migrations clearing node URLs and URL suffixes on every site except the one each node was created on.
 - Fixed Free Nav and Navkit migrations only reading each node’s primary-site title and status, so nodes on other sites got the primary site’s title and were always enabled.
+- Added the `customLinkAttributes` GraphQL node field, which returns only the custom attributes Navigation renders on the node’s link, with their values rendered.
 
 ## 4.2.0 - 2026-11-29
 
