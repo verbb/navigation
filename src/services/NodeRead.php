@@ -43,6 +43,8 @@ class NodeRead extends Component
         $cachedNodes = $cache->getCachedNodes($query);
 
         if ($cachedNodes !== null) {
+            $this->_collectTemplateCacheTags($query, $cachedNodes, true);
+
             if ($query->shouldWireNodeHierarchy()) {
                 $cachedNodes = $this->assembleNodeHierarchyForQueryResult(
                     $query,
@@ -74,6 +76,7 @@ class NodeRead extends Component
         $nodes = $fetchQuery->all();
 
         $cache->setCachedNodes($query, $nodes);
+        $this->_collectTemplateCacheTags($query, $nodes, false);
         Navigation::$plugin->getActiveMatcher()->resolve($nodes);
 
         if ($query->shouldProjectChildren()) {
@@ -453,6 +456,33 @@ class NodeRead extends Component
 
     // Private Methods
     // =========================================================================
+
+    /**
+     * Passes a menu read's cache dependencies on to an enclosing `{% cache %}` tag.
+     *
+     * A hit skips the element query, so it adds the tags that query would have. Craft's Twig only tags
+     * the nodes a template outputs, so without them, enabling a node the HTML doesn't show wouldn't clear
+     * it. Both paths also add the tree cache's own tags, so clearing a menu from Navigation's cache clears
+     * HTML rendered from it. A builder publish or import clears the tree cache after its element saves,
+     * so HTML rendered from the old tree in between would otherwise keep it.
+     */
+    private function _collectTemplateCacheTags(NodeQuery $query, array $nodes, bool $includeQueryTags): void
+    {
+        $elementsService = Craft::$app->getElements();
+
+        if (!$elementsService->getIsCollectingCacheInfo()) {
+            return;
+        }
+
+        $cache = Navigation::$plugin->getNavigationCache();
+        $tags = array_merge($cache->buildTagsForQuery($query), $cache->collectSectionTagsFromNodes($nodes));
+
+        if ($includeQueryTags) {
+            $tags = array_merge($query->getCacheTags(), $tags);
+        }
+
+        $elementsService->collectCacheTags($tags);
+    }
 
     private function _loadLinkedElements(array $nodes, ?WeakMap $batch = null): array
     {

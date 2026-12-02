@@ -24,6 +24,7 @@
 - Fixed node queries for a single menu, such as `craft.navigation.nodes('main')`, reading the structure data of every structure on the site, which slowed the first render of a menu after an entry save on sites with many sections or menus. ([#483](https://github.com/verbb/navigation/pull/483))
 - Fixed node queries for several menus or none, such as `craft.navigation.nodes().level(1)` or GraphQL `navigationNodes` without a menu handle, reading the structure data of every structure on the site.
 - Fixed a node query no longer using the menu cache once it had run, such as `query.all()` after `query.exists()`.
+- Fixed a `{% cache %}` tag around a menu read from the menu cache not clearing when a node it didn’t output changed, such as a disabled node being enabled. `{% cache %}` tags around a menu now also clear when the menu is cleared from the menu cache, including after a menu builder publish or import and through `craft.navigation.invalidateCache()`. ([#486](https://github.com/verbb/navigation/issues/486))
 - Fixed saving an entry that a menu links to re-saving the menu’s linked nodes, clearing its cache and firing the `invalidateNavigationCache` event when nothing the nodes store had changed.
 - Fixed nodes that Craft eager-loads as children, such as GraphQL `children` without a menu handle or `.with(['children'])`, loading each linked element with its own query.
 - Fixed marking active and current nodes reading the current URL again for every node, which slowed large menus on every request.
