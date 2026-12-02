@@ -50,7 +50,8 @@ it('migrates each site’s node title and status from FreeNav', function() {
             ->and($secondary[1]->elementId)->toBe($f['linked']->id)
             // The entry node links to the entry's own secondary-site version.
             ->and($secondary[1]->getElementSiteId())->toBe($f['secondary']->id)
-            ->and($secondary[1]->getUrl())->toBe(siteContentFixtureEntryUrl($f['linked']->id, $f['secondary']->id) . '?source=migration')
+            // The test app shows `index.php?p=`, so the suffix joins the entry URL's query with `&`.
+            ->and($secondary[1]->getUrl())->toBe(str_contains($entryUrl = siteContentFixtureEntryUrl($f['linked']->id, $f['secondary']->id), '?') ? $entryUrl . '&source=migration' : $entryUrl . '?source=migration')
             ->and($secondary[2]->getUrl())->toBe('/provider-2?source=migration');
     });
 });
