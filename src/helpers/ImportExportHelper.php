@@ -129,32 +129,51 @@ class ImportExportHelper
         $writeYaml = $config->writeYamlAutomatically;
         $config->writeYamlAutomatically = false;
         $transaction = Craft::$app->getDb()->beginTransaction();
+        $committed = false;
 
         try {
-            if (!Navigation::$plugin->getMenus()->saveMenu($menu)) {
-                throw new RuntimeException('Invalid menu settings: ' . Json::encode($menu->getErrors()));
-            }
-            $savedMenu = Navigation::$plugin->getMenus()->getMenuByHandle($menu->handle);
+            // An import is one logical edit. Listeners get a single consolidated invalidation once it commits,
+            // and none when it rolls back, rather than several events for every imported node.
+            Navigation::$plugin->getNavigationCache()->batchInvalidations(function() use ($menu, $menuAction, $json, $result, $transaction, &$committed) {
+                if (!Navigation::$plugin->getMenus()->saveMenu($menu)) {
+                    throw new RuntimeException('Invalid menu settings: ' . Json::encode($menu->getErrors()));
+                }
+                $savedMenu = Navigation::$plugin->getMenus()->getMenuByHandle($menu->handle);
 
-            if (!$savedMenu) {
-                throw new RuntimeException('Menu could not be reloaded.');
-            }
-            $result->menu = $savedMenu;
-            $siteId = self::_resolveSiteIdByHandle($json['sourceSiteHandle'] ?? null)
-                ?? (int)Craft::$app->getSites()->getPrimarySite()->id;
+                if (!$savedMenu) {
+                    throw new RuntimeException('Menu could not be reloaded.');
+                }
+                $result->menu = $savedMenu;
+                $siteId = self::_resolveSiteIdByHandle($json['sourceSiteHandle'] ?? null)
+                    ?? (int)Craft::$app->getSites()->getPrimarySite()->id;
 
-            if ($menuAction === 'update') {
-                self::_deleteMenuNodes($savedMenu);
-            }
-            $skippedBefore = $result->nodesSkipped;
-            self::_importNodeTree($json['nodes'] ?? [], $savedMenu, null, $siteId, $result);
-            self::_importMenuFieldValues($savedMenu, $json['menuFieldValues'] ?? [], $result);
+                if ($menuAction === 'update') {
+                    self::_deleteMenuNodes($savedMenu);
+                }
+                $skippedBefore = $result->nodesSkipped;
 
-            if ($result->hasImportErrors() || $result->nodesSkipped > $skippedBefore) {
-                throw new RuntimeException('Menu import failed; original content was preserved.');
-            }
-            $transaction->commit();
+                // Check menu limits once against the finished tree, rather than reloading the whole tree for every
+                // inserted node. Nodes can come from any of the menu's sites, so each site gets a batch.
+                self::_batchStructureLimits($savedMenu, $savedMenu->getSiteIds(), function() use ($json, $savedMenu, $siteId, $result) {
+                    self::_importNodeTree($json['nodes'] ?? [], $savedMenu, null, $siteId, $result);
+                });
+                self::_importMenuFieldValues($savedMenu, $json['menuFieldValues'] ?? [], $result);
+
+                if ($result->hasImportErrors() || $result->nodesSkipped > $skippedBefore) {
+                    throw new RuntimeException('Menu import failed; original content was preserved.');
+                }
+                $transaction->commit();
+                $committed = true;
+            });
         } catch (Throwable $e) {
+            if ($committed) {
+                // Only the consolidated invalidation (or one of its listeners) failed. The import is saved, so
+                // rolling back here would put stale project config over it and misreport the result.
+                Craft::warning('Menu import was saved, but invalidating its cache failed: ' . $e->getMessage(), __METHOD__);
+
+                return $result;
+            }
+
             $transaction->rollBack();
             // Database rollback restores elements/structures, but Project Config also
             // retains a working copy in memory for its deferred YAML write. Restore it
@@ -569,6 +588,20 @@ class ImportExportHelper
         $layout->resetUids();
 
         return $layout;
+    }
+
+    /** Runs `$callback` inside a `StructureLimits` batch for each of the given sites, nested. */
+    private static function _batchStructureLimits(MenuSettings $menu, array $siteIds, callable $callback): void
+    {
+        $siteId = array_shift($siteIds);
+
+        if ($siteId === null) {
+            $callback();
+
+            return;
+        }
+
+        StructureLimits::batch($menu, (int)$siteId, fn() => self::_batchStructureLimits($menu, $siteIds, $callback));
     }
 
     private static function _importNodeTree(
