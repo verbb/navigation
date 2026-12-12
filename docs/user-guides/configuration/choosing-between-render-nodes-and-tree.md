@@ -85,4 +85,4 @@ Use the same menu handle; cache and invalidation apply per API call.
 
 ## Performance Note
 
-On typical front-end reads, `nodes()` and `tree()` use the cached tree when eligible. `render()` loads linked elements with the menu, so it reads the menu from the database each time; the extra cost is a few queries and doesn't grow with the menu’s size. Adding `withLinkedElements()` or `withMenu()` on `nodes()` opts out of tree caching for that query in the same way. See [The Complete Guide to Navigation Performance](/user-guides/performance/the-complete-guide-to-navigation-performance).
+On eligible front-end requests, `render()`, `nodes()` and `tree()` can read the menu’s nodes from the tree cache. `render()` and queries using `withLinkedElements()` still load the linked elements fresh on each request. Use `withMenu()` when you also need menu-level fields. Queries with that option bypass the tree cache. See [The Complete Guide to Navigation Performance](/user-guides/performance/the-complete-guide-to-navigation-performance).
