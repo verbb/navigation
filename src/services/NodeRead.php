@@ -17,6 +17,7 @@ use craft\base\Component;
 use craft\base\ElementInterface;
 use craft\db\QueryAbortedException;
 use craft\elements\db\EagerLoadPlan;
+use craft\elements\User;
 
 use WeakMap;
 
@@ -276,14 +277,14 @@ class NodeRead extends Component
         // Carry projection preview flag from the originating query into DynamicSources.
         $dynamicSources = Navigation::$plugin->getDynamicSources();
         $previousPending = $dynamicSources->shouldIncludePendingProjections();
-        $wantPending = $query->includePendingProjections || $this->_requestWantsPendingProjections();
 
-        if ($wantPending) {
+        // Previews without this flag are handled in projectDynamicChildren(), which checks what the viewer can see.
+        if ($query->includePendingProjections) {
             $dynamicSources->includePendingProjections(true);
         }
 
         try {
-            $cacheProjections = $projectChildren && !$wantPending && Navigation::$plugin->getNavigationCache()->shouldCacheProjections($query);
+            $cacheProjections = $projectChildren && Navigation::$plugin->getNavigationCache()->shouldCacheProjections($query);
             $wiredNodes = $this->assembleNodeHierarchy($sourceNodes, $includeLinkedElements, $projectChildren, $cacheProjections);
         } finally {
             $dynamicSources->includePendingProjections($previousPending);
@@ -392,36 +393,32 @@ class NodeRead extends Component
     {
         $siteId ??= Craft::$app->getSites()->getCurrentSite()->id;
         $dynamicSources = Navigation::$plugin->getDynamicSources();
-        $restorePending = $dynamicSources->shouldIncludePendingProjections();
+        $previewUser = $dynamicSources->shouldIncludePendingProjections() ? null : $this->_pendingProjectionsUser();
 
-        if (!$restorePending && $this->_requestWantsPendingProjections()) {
-            $dynamicSources->includePendingProjections(true);
-        }
-
-        try {
-            foreach ($nodes as $node) {
-                if (!$node instanceof NodeElement) {
-                    continue;
-                }
-
-                $nodeType = $node->nodeType();
-
-                if (!$nodeType instanceof ProjectingNodeType) {
-                    continue;
-                }
-
-                // Prefer each node's own site when the list is multi-site.
-                $nodeSiteId = (int)($node->siteId ?? $siteId);
-
-                // Only Dynamic nodes have cacheable projections. Other projecting node types project as before.
-                $node->setProjectedChildren($useCache && $nodeType instanceof Dynamic
-                    ? $dynamicSources->getCachedProjectedChildren($node, $nodeSiteId)
-                    : $nodeType->getProjectedChildren($node, $nodeSiteId));
+        foreach ($nodes as $node) {
+            if (!$node instanceof NodeElement) {
+                continue;
             }
-        } finally {
-            if (!$restorePending) {
-                $dynamicSources->includePendingProjections(false);
+
+            $nodeType = $node->nodeType();
+
+            if (!$nodeType instanceof ProjectingNodeType) {
+                continue;
             }
+
+            // Prefer each node's own site when the list is multi-site.
+            $nodeSiteId = (int)($node->siteId ?? $siteId);
+
+            if ($previewUser) {
+                $node->setProjectedChildren($this->_projectedChildrenForPreview($nodeType, $node, $nodeSiteId, $previewUser));
+
+                continue;
+            }
+
+            // Only Dynamic nodes have cacheable projections. Other projecting node types project as before.
+            $node->setProjectedChildren($useCache && $nodeType instanceof Dynamic
+                ? $dynamicSources->getCachedProjectedChildren($node, $nodeSiteId)
+                : $nodeType->getProjectedChildren($node, $nodeSiteId));
         }
     }
 
@@ -668,21 +665,81 @@ class NodeRead extends Component
     }
 
     /**
-     * Live Preview / tokenized preview may include pending projected sources.
-     * Public front-end requests must not.
+     * Live Preview / tokenized preview may include pending projected sources, for the signed-in user
+     * viewing it. Preview links are also shared with people who can't see unpublished content, so a
+     * valid token isn't enough. Public front-end requests must not include them.
      */
-    private function _requestWantsPendingProjections(): bool
+    private function _pendingProjectionsUser(): ?User
     {
         $request = Craft::$app->getRequest();
 
         if ($request->getIsConsoleRequest() || $request->getIsCpRequest()) {
-            return false;
+            return null;
         }
 
-        return method_exists($request, 'getIsPreview')
+        $isTokenizedPreview = method_exists($request, 'getIsPreview')
             && $request->getIsPreview()
             && $request->getHadToken()
             && $request->getToken() !== null;
+
+        return $isTokenizedPreview ? Craft::$app->getUser()->getIdentity() : null;
+    }
+
+    /**
+     * Projects a node's children with the pending items the user can view. Live items are kept either way.
+     *
+     * @return ProjectedNode[]
+     */
+    private function _projectedChildrenForPreview(ProjectingNodeType $nodeType, NodeElement $node, int $siteId, User $user): array
+    {
+        $dynamicSources = Navigation::$plugin->getDynamicSources();
+        $dynamicSources->includePendingProjections(true);
+
+        try {
+            $children = $nodeType->getProjectedChildren($node, $siteId);
+        } finally {
+            $dynamicSources->includePendingProjections(false);
+        }
+
+        $viewable = array_filter($children, fn(mixed $child): bool => $child instanceof ProjectedNode && $this->_canViewProjectedNode($child, $user));
+
+        if (count($viewable) === count($children)) {
+            return $children;
+        }
+
+        // Each source decides what counts as live, so project again without pending items rather than checking statuses.
+        $live = [];
+
+        foreach ($nodeType->getProjectedChildren($node, $siteId) as $child) {
+            $live[$child->id] = $child;
+        }
+
+        $output = [];
+
+        foreach ($children as $key => $child) {
+            if ($visible = $viewable[$key] ?? $live[$child->id] ?? null) {
+                $output[] = $visible;
+            }
+        }
+
+        return $output;
+    }
+
+    private function _canViewProjectedNode(ProjectedNode $node, User $user): bool
+    {
+        $element = $node->getElement();
+
+        if (!$element || !Craft::$app->getElements()->canView($element, $user)) {
+            return false;
+        }
+
+        foreach ($node->children as $child) {
+            if ($child instanceof ProjectedNode && !$this->_canViewProjectedNode($child, $user)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function _nodeToTreeArray(NodeElement $node, bool $includeLinkedElements = false): array

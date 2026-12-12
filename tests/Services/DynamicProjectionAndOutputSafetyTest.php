@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use craft\elements\User;
 use Tests\Support\Fixtures\NavigationFixtureFactory;
 use Tests\Support\WebRequestSimulator;
 use verbb\navigation\dynamic\sources\EntrySectionDynamicSource;
@@ -119,40 +120,108 @@ it('does not expose pending projections to tokenless or invalid preview requests
     }
 });
 
-it('includes pending projections for a valid Craft preview token', function() {
+it('includes pending projections for a valid Craft preview token only when the viewer can see them', function(string $viewer, int $expected) {
     $nav = NavigationFixtureFactory::menu();
     $section = NavigationFixtureFactory::entrySection();
-    $entry = NavigationFixtureFactory::entries(1, $section)[0];
-    $entry->enabled = false;
+    [$disabled, $live] = NavigationFixtureFactory::entries(2, $section);
+    $disabled->enabled = false;
 
-    expect(Craft::$app->getElements()->saveElement($entry))->toBeTrue();
+    expect(Craft::$app->getElements()->saveElement($disabled))->toBeTrue();
     NavigationFixtureFactory::dynamicSectionNode($nav, $section);
 
     $previewParam = Craft::$app->getSecurity()->hashData('navigation-preview');
     $token = Craft::$app->getTokens()->createPreviewToken(['preview/preview', []]);
     expect($token)->toBeString();
 
-    $childCount = WebRequestSimulator::withAbsoluteUrl('https://preview.invalid/', function() use ($nav, $previewParam, $token) {
-        Craft::$app->getRequest()->setQueryParams([
-            'x-craft-preview' => $previewParam,
-            'token' => $token,
-        ]);
-        $request = Craft::$app->getRequest();
+    $user = Craft::$app->getUser();
+    $previousIdentity = $user->getIdentity();
+    $identity = match ($viewer) {
+        'guest' => null,
+        'editor' => User::find()->admin()->one(),
+        'member' => new User(['username' => 'navigation-preview-member', 'email' => 'navigation-preview-member@example.test', 'active' => true]),
+    };
 
-        expect($request->getIsPreview())->toBeTrue()
-            ->and($request->getHadToken())->toBeTrue()
-            ->and($request->getToken())->toBe($token);
+    if ($viewer === 'member') {
+        expect(Craft::$app->getElements()->saveElement($identity, false))->toBeTrue();
+    }
 
-        $roots = (new NavigationVariable())
-            ->nodes(['handle' => $nav->handle])
-            ->level(1)
-            ->withNodeHierarchy()
-            ->all();
+    $user->setIdentity($identity);
 
-        return count($roots[0]->getChildren());
-    });
+    try {
+        [$automatic, $explicit] = WebRequestSimulator::withAbsoluteUrl('https://preview.invalid/', function() use ($nav, $previewParam, $token) {
+            Craft::$app->getRequest()->setQueryParams([
+                'x-craft-preview' => $previewParam,
+                'token' => $token,
+            ]);
+            $request = Craft::$app->getRequest();
 
-    expect($childCount)->toBe(1);
+            expect($request->getIsPreview())->toBeTrue()
+                ->and($request->getHadToken())->toBeTrue()
+                ->and($request->getToken())->toBe($token);
+
+            $titles = fn(bool $includePending): array => array_map(
+                fn($child) => $child->title,
+                (new NavigationVariable())
+                    ->nodes(['handle' => $nav->handle])
+                    ->level(1)
+                    ->includePendingProjections($includePending)
+                    ->withNodeHierarchy()
+                    ->all()[0]
+                    ->getChildren()
+                    ->all(),
+            );
+
+            return [$titles(false), $titles(true)];
+        });
+    } finally {
+        $user->setIdentity($previousIdentity);
+    }
+
+    expect($automatic)->toHaveCount($expected)->toContain($live->title);
+    // A template that asks for pending items gets them whoever is viewing.
+    expect($explicit)->toHaveCount(2);
+})->with([
+    'guest with a shared link' => ['guest', 1],
+    'member without access to the section' => ['member', 1],
+    'editor' => ['editor', 2],
+]);
+
+it('keeps the previewed element in a shared preview when it is not live', function() {
+    $nav = NavigationFixtureFactory::menu();
+    $section = NavigationFixtureFactory::entrySection();
+    [$previewed, $other] = NavigationFixtureFactory::entries(2, $section);
+
+    foreach ([$previewed, $other] as $entry) {
+        $entry->enabled = false;
+        expect(Craft::$app->getElements()->saveElement($entry))->toBeTrue();
+    }
+
+    NavigationFixtureFactory::dynamicSectionNode($nav, $section);
+
+    $elements = Craft::$app->getElements();
+    $placeholders = new ReflectionProperty(\craft\services\Elements::class, '_placeholderElements');
+    $previousPlaceholders = $placeholders->getValue($elements);
+    $previousIdentity = Craft::$app->getUser()->getIdentity();
+    Craft::$app->getUser()->setIdentity(null);
+
+    try {
+        $elements->setPlaceholderElement($previewed);
+        $titles = WebRequestSimulator::withAbsoluteUrl('https://preview.invalid/', function() use ($nav) {
+            Craft::$app->getRequest()->setQueryParams([
+                'x-craft-preview' => Craft::$app->getSecurity()->hashData('navigation-preview'),
+                'token' => Craft::$app->getTokens()->createPreviewToken(['preview/preview', []]),
+            ]);
+
+            $roots = (new NavigationVariable())->nodes(['handle' => $nav->handle])->level(1)->withNodeHierarchy()->all();
+
+            return array_map(fn($child) => $child->title, $roots[0]->getChildren()->all());
+        });
+    } finally {
+        $placeholders->setValue($elements, $previousPlaceholders);
+        Craft::$app->getUser()->setIdentity($previousIdentity);
+    }
+
+    expect($titles)->toBe([$previewed->title]);
 });
 
 it('injects projections for nested dynamic nodes in flat hierarchy output', function() {

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Previews now only show a Dynamic node’s unpublished items to a signed-in user who can view them. Other people opening a preview link see the live items, as do previews on a front end where the user isn’t signed in, such as one on another domain. Queries using `includePendingProjections()` still include every item.
+
+### Fixed
+- Fixed a low-severity information disclosure vulnerability.
+
 ## 4.3.0 - 2026-12-02
 
 ### Added

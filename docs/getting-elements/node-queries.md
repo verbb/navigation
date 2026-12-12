@@ -410,6 +410,8 @@ This can be combined with [fixedOrder](#fixedorder) if you want the results to b
 
 Includes Dynamic node items from disabled or pending sources in the projected children, for previews where editors need to see content before it goes live. It bypasses the plugin tree cache, so don't use it for public front-end menus.
 
+Craft previews include these items without this method, but only the ones the signed-in user can view. This method includes them for everyone, so check who can see the page before using it.
+
 ::: code
 ```twig Twig
 {# Fetch the main menu including pending projected items #}

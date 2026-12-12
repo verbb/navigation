@@ -176,7 +176,7 @@ class EntryTypeDynamicSource extends DynamicSource
 }
 ```
 
-`applyProjectionStatus()` keeps the projected entries to live ones on the front end, and includes disabled ones only when Navigation asks for them, such as in a tokenised preview request or a query with `includePendingProjections`. Call it on every query a source runs, so unpublished content never appears in a public menu.
+`applyProjectionStatus()` keeps the projected entries to live ones on the front end, and includes disabled ones only when Navigation asks for them, such as in a tokenised preview request from a signed-in user or a query with `includePendingProjections`. In a preview, Navigation then removes the unpublished items that user can’t view. Call it on every query a source runs, so unpublished content never appears in a public menu.
 
 ## Register the Dynamic Source
 
