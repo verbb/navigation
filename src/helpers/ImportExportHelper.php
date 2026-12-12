@@ -14,6 +14,9 @@ use verbb\navigation\nodetypes\Site;
 use Craft;
 use craft\base\ElementInterface;
 use craft\db\Query;
+use craft\elements\Entry;
+use craft\fields\ContentBlock;
+use craft\fields\Matrix;
 use craft\helpers\ArrayHelper;
 use craft\helpers\Json;
 use craft\helpers\StringHelper;
@@ -395,7 +398,7 @@ class ImportExportHelper
             }
         }
 
-        $fieldValues = $node->getSerializedFieldValues();
+        $fieldValues = self::_exportFieldValues($node);
 
         if ($fieldValues !== []) {
             $data['fieldValues'] = $fieldValues;
@@ -511,11 +514,49 @@ class ImportExportHelper
             $overrides[$site->handle] = array_merge($overrides[$site->handle] ?? [], [
                 'title' => $localized->title,
                 'enabledForSite' => (bool)$localized->getEnabledForSite(),
-                'fieldValues' => $localized->getSerializedFieldValues(),
+                'fieldValues' => self::_exportFieldValues($localized),
             ]);
         }
 
         return $overrides;
+    }
+
+    private static function _exportFieldValues(ElementInterface $element): array
+    {
+        self::_includeHiddenMatrixEntries($element);
+
+        return $element->getSerializedFieldValues();
+    }
+
+    /**
+     * Matrix fields only serialize the entries visitors can see, which would drop the rest from a backup.
+     */
+    private static function _includeHiddenMatrixEntries(ElementInterface $element): void
+    {
+        foreach ($element->getFieldLayout()?->getCustomFields() ?? [] as $field) {
+            if ($field instanceof ContentBlock) {
+                self::_includeHiddenMatrixEntries($element->getFieldValue($field->handle));
+
+                continue;
+            }
+
+            if (!$field instanceof Matrix) {
+                continue;
+            }
+
+            $query = $field->normalizeValue(null, $element)->status(null);
+            $entries = $query->all();
+
+            foreach ($entries as $entry) {
+                // Serialized entries have no dates or site statuses, so an entry that's scheduled, expired or disabled
+                // for this site would be restored as visible. Export it as disabled instead.
+                $entry->enabled = $entry->getStatus() === Entry::STATUS_LIVE;
+                self::_includeHiddenMatrixEntries($entry);
+            }
+
+            $query->setCachedResult($entries);
+            $element->setFieldValue($field->handle, $query);
+        }
     }
 
     private static function _exportMenuFieldValues(MenuSettings $menu, int $sourceSiteId): array
@@ -533,7 +574,7 @@ class ImportExportHelper
                 continue;
             }
 
-            $fieldValues = $menuElement->getSerializedFieldValues();
+            $fieldValues = self::_exportFieldValues($menuElement);
 
             if ($fieldValues === []) {
                 continue;
