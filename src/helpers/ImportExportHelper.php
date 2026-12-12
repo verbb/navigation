@@ -41,6 +41,7 @@ class ImportExportHelper
                 ? $primarySiteId
                 : ($menuSiteIds[0] ?? $primarySiteId);
         }
+
         $sourceSite = Craft::$app->getSites()->getSiteById($siteId);
 
         $payload = [
@@ -120,6 +121,7 @@ class ImportExportHelper
 
         if ($result->hasImportErrors()) {
             $result->menu = $existingMenu;
+
             return $result;
         }
 
@@ -138,11 +140,13 @@ class ImportExportHelper
                 if (!Navigation::$plugin->getMenus()->saveMenu($menu)) {
                     throw new RuntimeException('Invalid menu settings: ' . Json::encode($menu->getErrors()));
                 }
+
                 $savedMenu = Navigation::$plugin->getMenus()->getMenuByHandle($menu->handle);
 
                 if (!$savedMenu) {
                     throw new RuntimeException('Menu could not be reloaded.');
                 }
+
                 $result->menu = $savedMenu;
                 $siteId = self::_resolveSiteIdByHandle($json['sourceSiteHandle'] ?? null)
                     ?? (int)Craft::$app->getSites()->getPrimarySite()->id;
@@ -150,6 +154,7 @@ class ImportExportHelper
                 if ($menuAction === 'update') {
                     self::_deleteMenuNodes($savedMenu);
                 }
+
                 $skippedBefore = $result->nodesSkipped;
 
                 // Check menu limits once against the finished tree, rather than reloading the whole tree for every
@@ -162,6 +167,7 @@ class ImportExportHelper
                 if ($result->hasImportErrors() || $result->nodesSkipped > $skippedBefore) {
                     throw new RuntimeException('Menu import failed; original content was preserved.');
                 }
+
                 $transaction->commit();
                 $committed = true;
             });
@@ -195,11 +201,13 @@ class ImportExportHelper
                     Craft::$app->getFields()->restoreLayoutById((int)$layoutId);
                 }
             }
+
             Navigation::$plugin->getMenus()->resetCache();
 
             if (!$result->hasImportErrors()) {
                 $result->addImportError($e->getMessage());
             }
+
             $result->menu = $existingMenu ? Navigation::$plugin->getMenus()->getMenuById($existingMenu->id) : null;
             $result->nodesCreated = 0;
         } finally {
@@ -643,6 +651,19 @@ class ImportExportHelper
                 continue;
             }
 
+            // Saving a new node in a multi-site menu turns its global status into site statuses, which would leave
+            // a disabled node enabled on the other sites. Restore it before applying each site's own status.
+            if (!($nodeData['enabled'] ?? true) && $node->enabled) {
+                $node->enabled = false;
+                $node->setEnabledForSite((bool)($nodeData['enabledForSite'] ?? true));
+
+                if (!Craft::$app->getElements()->saveElement($node, true, false)) {
+                    $result->addImportError("Failed restoring disabled state for node “{$node->title}”.");
+
+                    continue;
+                }
+            }
+
             $result->nodesCreated++;
             self::_importNodeSiteOverrides($node, $siteOverrides, $result);
 
@@ -758,6 +779,7 @@ class ImportExportHelper
 
                 if (!$localized) {
                     $result->addImportError("Missing node locale for site “{$siteHandle}”.");
+
                     continue;
                 }
 
@@ -775,6 +797,7 @@ class ImportExportHelper
 
                 if (!Craft::$app->getElements()->saveElement($localized, true, false)) {
                     $result->addImportError("Failed saving node content for site “{$siteHandle}”.");
+
                     continue;
                 }
             }
@@ -876,6 +899,7 @@ class ImportExportHelper
         foreach ($nodes as $nodeData) {
             if (!is_array($nodeData)) {
                 $result->addImportError('Invalid node payload entry.');
+
                 continue;
             }
 

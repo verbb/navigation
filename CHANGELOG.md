@@ -9,6 +9,7 @@
 ### Fixed
 - Fixed two low-severity information disclosure vulnerabilities.
 - Fixed a low-severity reverse tabnabbing vulnerability.
+- Fixed importing or migrating a menu with nodes on several sites showing its disabled nodes on every site except the one they were imported from.
 
 ## 4.3.0 - 2026-12-02
 

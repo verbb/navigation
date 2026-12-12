@@ -32,3 +32,32 @@ it('preserves shared node translations and site status when restoring a backup',
     expect($primary->getFieldValue($field->handle))->toBe('Primary field');
     expect($primary->getEnabledForSite())->toBeTrue();
 });
+
+it('keeps a disabled node disabled on every site after an import', function(string $type) {
+    F::secondarySite();
+    $menu = F::menu();
+    $node = $type === 'custom'
+        ? F::customNode($menu, 'Hidden', '/hidden')
+        : F::elementNode($menu, F::entries(1)[0]);
+    $node->enabled = false;
+    expect(Craft::$app->elements->saveElement($node))->toBeTrue();
+
+    $statuses = static function(int $menuId): array {
+        $statuses = [];
+
+        foreach (Node::find()->menuId($menuId)->site('*')->status(null)->all() as $localized) {
+            $statuses[$localized->siteId] = [$localized->enabled, $localized->getEnabledForSite()];
+        }
+
+        ksort($statuses);
+
+        return $statuses;
+    };
+
+    $payload = ImportExportHelper::generateMenuExport($menu);
+    $result = ImportExportHelper::importMenuFromJson($payload);
+
+    expect($result->errors)->toBe([])
+        ->and(count($statuses($menu->id)))->toBeGreaterThan(1)
+        ->and($statuses($result->menu->id))->toBe($statuses($menu->id));
+})->with(['custom', 'element']);
