@@ -143,6 +143,13 @@ class NodeOutputSafety
                 continue;
             }
 
+            // Browsers keep new windows apart from the page that opened them unless `rel` says `opener`.
+            // Authors can set any other value, so only that one is dropped.
+            if (strtolower(trim($name)) === 'rel' && is_string($value) && preg_match('/(^|\s)opener(\s|$)/i', $value)) {
+                $tokens = preg_split('/\s+/', $value, -1, PREG_SPLIT_NO_EMPTY);
+                $value = implode(' ', array_filter($tokens, static fn(string $token): bool => strtolower($token) !== 'opener'));
+            }
+
             $filtered[$name] = $value;
         }
 

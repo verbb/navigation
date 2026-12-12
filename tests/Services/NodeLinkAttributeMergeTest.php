@@ -75,3 +75,27 @@ it('keeps passed attributes the node does not have', function() {
     expect($html)->not->toContain('target=');
     expect($html)->not->toContain('[');
 });
+
+it('never lets a custom rel open the link with access to the original tab', function(string $attribute, string $rel, string $expected) {
+    $node = linkAttributeMergeNode();
+    $node->customAttributes = [['attribute' => $attribute, 'value' => $rel]];
+
+    $html = (string)$node->getLink();
+
+    expect($html)->toContain($expected)
+        ->and($html)->not->toMatch('/(?<!no)opener/i')
+        ->and($node->getCustomLinkAttributes())->not->toContain($rel);
+})->with([
+    'on its own' => ['rel', 'opener', 'rel="noopener"'],
+    'any case' => ['rel', 'OPENER', 'rel="noopener"'],
+    'with other values' => ['rel', "nofollow  opener\tsponsored", 'rel="nofollow sponsored"'],
+    'from a template' => ['rel', "{{ 'open' ~ 'er' }} nofollow", 'rel="nofollow"'],
+]);
+
+it('keeps other custom rel values as entered', function() {
+    $node = linkAttributeMergeNode();
+    $node->customAttributes = [['attribute' => 'rel', 'value' => 'nofollow noreferrer']];
+
+    expect($node->getCustomLinkAttributes())->toBe(['rel' => 'nofollow noreferrer'])
+        ->and((string)$node->getLink())->toContain('rel="nofollow noreferrer"');
+});

@@ -8,6 +8,7 @@
 
 ### Fixed
 - Fixed two low-severity information disclosure vulnerabilities.
+- Fixed a low-severity reverse tabnabbing vulnerability.
 
 ## 4.3.0 - 2026-12-02
 
