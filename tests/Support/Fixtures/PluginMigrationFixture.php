@@ -19,6 +19,7 @@ final class PluginMigrationFixture
             throw new RuntimeException('Migration fixtures require the isolated test environment.');
         }
         $tables = match ($provider) {
+            'navigate' => ['navigate_navigations', 'navigate_nodes'],
             'menu' => ['menu_menus', 'menu_nodes', 'menu_menus_sites'],
             'navkit' => ['navkit_menus', 'navkit_nodes'],
             'free-nav' => ['freenav_menus', 'freenav_menu_sites', 'freenav_nodes'],
@@ -54,6 +55,18 @@ final class PluginMigrationFixture
 
     private static function createTables(Migration $m, string $provider, bool $legacy): void
     {
+        if ($provider === 'navigate') {
+            $m->createTable('{{%navigate_navigations}}', [
+                'id' => $m->primaryKey(), 'handle' => $m->string(), 'title' => $m->string(), 'dateDeleted' => $m->dateTime(),
+            ]);
+            $m->createTable('{{%navigate_nodes}}', [
+                'id' => $m->primaryKey(), 'navId' => $m->integer(), 'siteId' => $m->integer(),
+                'order' => $m->integer(), 'name' => $m->string(), 'type' => $m->string(), 'url' => $m->string(),
+            ]);
+
+            return;
+        }
+
         if ($provider === 'menu') {
             $m->createTable('{{%menu_menus}}', ['id'=>$m->integer()->notNull(), 'structureId'=>$m->integer()->notNull(), 'handle'=>$m->string()->notNull(), 'instructions'=>$m->text(), 'maxLevels'=>$m->smallInteger(), 'sortOrder'=>$m->smallInteger(), 'nodeFieldLayoutId'=>$m->integer(), 'PRIMARY KEY([[id]])']);
             $m->createTable('{{%menu_nodes}}', ['id'=>$m->integer()->notNull(), 'menuId'=>$m->integer()->notNull(), 'type'=>$m->string(64)->notNull(), 'elementId'=>$m->integer(), 'url'=>$m->text(), 'classes'=>$m->string(), 'urlSuffix'=>$m->string(), 'newWindow'=>$m->boolean()->notNull()->defaultValue(false), 'followElement'=>$m->boolean()->notNull()->defaultValue(true), 'customAttributes'=>$m->text(), 'data'=>$m->text(), 'PRIMARY KEY([[id]])']);
@@ -93,6 +106,20 @@ final class PluginMigrationFixture
         $db = Craft::$app->getDb();
         $primary = Craft::$app->getSites()->getPrimarySite();
         $secondary = NavigationFixtureFactory::secondarySite();
+        if ($provider === 'navigate') {
+            $handle = 'navigate' . bin2hex(random_bytes(5));
+            $db->createCommand()->insert('{{%navigate_navigations}}', ['handle' => $handle, 'title' => 'Events'])->execute();
+            $id = (int)$db->getLastInsertID();
+
+            foreach ([$primary, $secondary] as $site) {
+                $db->createCommand()->insert('{{%navigate_nodes}}', [
+                    'navId' => $id, 'siteId' => $site->id, 'order' => 1, 'name' => $site->handle, 'type' => 'Url', 'url' => '/events',
+                ])->execute();
+            }
+
+            return compact('handle', 'primary', 'secondary');
+        }
+
         $entries = NavigationFixtureFactory::entries(4);
         [$parent, $child, $disabled, $linked] = $entries;
         $structure = new Structure(['maxLevels'=>3]);

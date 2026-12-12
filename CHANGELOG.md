@@ -12,6 +12,7 @@
 - Fixed importing or migrating a menu with nodes on several sites showing its disabled nodes on every site except the one they were imported from.
 - Fixed importing a menu that was exported while a linked element was disabled re-enabling links an author had disabled, once the element was enabled again. Menus need exporting again to include this.
 - Fixed menu exports leaving out Matrix entries that are disabled, scheduled or expired, which lost them when the menu was restored. They’re now imported as disabled entries. Menus need exporting again to include them.
+- Fixed Navigate migrations copying another site’s menu tree instead of the primary site’s when the primary site isn’t the first one created.
 
 ## 4.3.0 - 2026-12-02
 

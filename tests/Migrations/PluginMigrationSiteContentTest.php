@@ -212,3 +212,38 @@ it('skips a Navkit node whose only content is on a site the menu is disabled for
             ->and($warnings)->toHaveCount(1);
     });
 });
+
+it('migrates the Navigate tree from the configured primary site', function() {
+    Source::with('navigate', function($f) {
+        $sites = Craft::$app->getSites();
+        $primary = clone $f['secondary'];
+        $primary->primary = true;
+
+        try {
+            expect($sites->saveSite($primary))->toBeTrue();
+            $sites->refreshSites();
+            expect($sites->getPrimarySite()->id)->toBe($primary->id);
+
+            $result = Navigation::$plugin->createMigrator(\verbb\navigation\migrations\plugins\MigrateFromNavigate::class, ['handle' => $f['handle']])->run();
+            expect($result->ok)->toBeTrue(json_encode($result->lines));
+            $menu = Navigation::$plugin->getMenus()->getMenuByHandle($f['handle']);
+            expect(Node::find()->menuId($menu->id)->siteId($primary->id)->one()->title)->toBe($primary->handle);
+        } finally {
+            $original = clone $sites->getSiteById($f['primary']->id);
+            $original->primary = true;
+            expect($sites->saveSite($original))->toBeTrue();
+            $sites->refreshSites();
+        }
+    });
+});
+
+it('keeps the available Navigate tree when the primary site has no rows', function() {
+    Source::with('navigate', function($f) {
+        Craft::$app->getDb()->createCommand()->delete('{{%navigate_nodes}}', ['siteId' => $f['primary']->id])->execute();
+        $result = Navigation::$plugin->createMigrator(\verbb\navigation\migrations\plugins\MigrateFromNavigate::class, ['handle' => $f['handle']])->run();
+        expect($result->ok)->toBeTrue(json_encode($result->lines));
+
+        $menu = Navigation::$plugin->getMenus()->getMenuByHandle($f['handle']);
+        expect(Node::find()->menuId($menu->id)->siteId($f['secondary']->id)->one()->title)->toBe($f['secondary']->handle);
+    });
+});

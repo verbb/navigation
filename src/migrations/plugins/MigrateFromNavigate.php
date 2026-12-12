@@ -99,17 +99,21 @@ class MigrateFromNavigate extends BasePluginMigrator
 
     private function _buildPayload(array $nav): array
     {
-        $siteId = $this->_resolvePrimarySiteId((int)$nav['id']);
-        $site = Craft::$app->getSites()->getSiteById($siteId);
-        $otherSiteCount = (new Query())
+        $primarySiteId = (int)Craft::$app->getSites()->getPrimarySite()->id;
+        $siteIds = (new Query())
             ->select(['siteId'])
             ->from(['{{%navigate_nodes}}'])
             ->where(['navId' => $nav['id']])
-            ->andWhere(['!=', 'siteId', $siteId])
             ->distinct()
-            ->count();
+            ->orderBy(['siteId' => SORT_ASC])
+            ->column();
+        $siteIds = array_map('intval', $siteIds);
+        $siteId = in_array($primarySiteId, $siteIds, true) ? $primarySiteId : ($siteIds[0] ?? $primarySiteId);
+        $site = Craft::$app->getSites()->getSiteById($siteId);
 
-        if ($otherSiteCount > 0) {
+        if ($siteId !== $primarySiteId) {
+            $this->warning("Navigate menu “{$nav['handle']}” has no nodes on the primary site. Only the {$site?->handle} tree is migrated.", 1);
+        } elseif (count($siteIds) > 1) {
             $this->warning(
                 "Navigate menu “{$nav['handle']}” has nodes in other sites — only the primary site ({$site?->handle}) tree is migrated.",
                 1,
@@ -133,18 +137,6 @@ class MigrateFromNavigate extends BasePluginMigrator
             $nodes,
             $site?->handle,
         );
-    }
-
-    private function _resolvePrimarySiteId(int $navId): int
-    {
-        $siteId = (new Query())
-            ->select(['siteId'])
-            ->from(['{{%navigate_nodes}}'])
-            ->where(['navId' => $navId])
-            ->orderBy(['siteId' => SORT_ASC])
-            ->scalar();
-
-        return (int)($siteId ?: Craft::$app->getSites()->getPrimarySite()->id);
     }
 
     private function _buildNodeTree(int $navId, int $siteId): array
