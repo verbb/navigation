@@ -76,6 +76,7 @@ Control-panel and console exports include independent branches from every site, 
 | Linked Craft elements | `linkedElementUid` + `linkedElementType` |
 | Site links and built-in Dynamic sources | `sourceHandle` resolves the selected site, section, category group, asset volume, or product type |
 | Per-site URLs, suffixes, titles, enabled states, and node fields | `siteOverrides` keyed by site handle |
+| Links disabled by an author whose element is also disabled | `manuallyDisabledSites` keyed by site handle |
 | Menu field values | `menuFieldValues` keyed by site handle |
 | Node custom fields | `fieldValues` keyed by field handle |
 | Node types | Registered node type class name |

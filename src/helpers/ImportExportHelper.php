@@ -412,6 +412,25 @@ class ImportExportHelper
             }
         }
 
+        if (isset($data['linkedElementUid'])) {
+            // While its element is disabled, a link the author disabled looks the same as one that follows the element.
+            // Export which sites were the author's choice by handle, because the stored IDs only suit this database.
+            foreach ($node->data[Node::LINKED_ELEMENT_STATUS_OVERRIDE_DATA_KEY] ?? [] as $nodeSiteId => $source) {
+                [$elementId, $linkedSiteId] = array_pad(explode(':', (string)$source, 2), 2, null);
+
+                if ((int)$elementId !== (int)$node->elementId || !$linkedSiteId) {
+                    continue;
+                }
+
+                $nodeSite = Craft::$app->getSites()->getSiteById((int)$nodeSiteId);
+                $linkedSite = Craft::$app->getSites()->getSiteById((int)$linkedSiteId);
+
+                if ($nodeSite && $linkedSite) {
+                    $data['manuallyDisabledSites'][$nodeSite->handle] = $linkedSite->handle;
+                }
+            }
+        }
+
         if (($url = $node->getRawUrl()) !== null) {
             $data['url'] = $url;
         }
@@ -739,6 +758,16 @@ class ImportExportHelper
 
             if ($element instanceof ElementInterface) {
                 $node->elementId = (int)$element->id;
+
+                // Rebuild the author's choices with this database's element and site IDs.
+                foreach ((array)($data['manuallyDisabledSites'] ?? []) as $nodeSiteHandle => $linkedSiteHandle) {
+                    $nodeSiteId = self::_resolveSiteIdByHandle((string)$nodeSiteHandle);
+                    $linkedSiteId = is_string($linkedSiteHandle) ? self::_resolveSiteIdByHandle($linkedSiteHandle) : null;
+
+                    if ($nodeSiteId && $linkedSiteId) {
+                        $node->data[Node::LINKED_ELEMENT_STATUS_OVERRIDE_DATA_KEY][$nodeSiteId] = $element->id . ':' . $linkedSiteId;
+                    }
+                }
             } else {
                 $result->addWarning("Unresolved linked element UID “{$linkedElementUid}” for node “{$node->title}”.");
             }

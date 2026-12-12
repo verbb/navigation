@@ -87,3 +87,68 @@ it('retains a later explicit enable while the linked source is disabled', functi
     expect(Craft::$app->elements->saveElement($source))->toBeTrue();
     expect(Node::find()->id($node->id)->exists())->toBeTrue();
 });
+
+it('restores author-disabled links from a menu exported while the source was disabled', function() {
+    $menu = F::menu(null, MenuSettings::PROPAGATION_METHOD_NONE);
+    $source = F::entries(1)[0];
+    $following = F::elementNode($menu, $source);
+    $manual = F::elementNode($menu, $source);
+    $manual->enabled = false;
+    expect(Craft::$app->elements->saveElement($manual))->toBeTrue();
+    $source->enabled = false;
+    expect(Craft::$app->elements->saveElement($source))->toBeTrue();
+
+    $payload = verbb\navigation\helpers\ImportExportHelper::generateMenuExport($menu);
+    $result = verbb\navigation\helpers\ImportExportHelper::importMenuFromJson($payload);
+    expect($result->errors)->toBe([]);
+    $source->enabled = true;
+    expect(Craft::$app->elements->saveElement($source))->toBeTrue();
+    $copies = Node::find()->menuId($result->menu->id)->siteId($source->siteId)->status(null)->all();
+    expect($copies)->toHaveCount(2)
+        ->and($copies[0]->enabled && $copies[0]->getEnabledForSite())->toBeTrue()
+        ->and($copies[1]->enabled && $copies[1]->getEnabledForSite())->toBeFalse();
+});
+
+it('restores author-disabled links on every site of a multi-site menu', function() {
+    $secondary = F::secondarySite();
+    $menu = F::menu();
+    $source = F::entries(1)[0];
+
+    foreach (['following', 'global', 'localized'] as $role) {
+        $node = F::elementNode($menu, $source);
+        $node->classes = $role;
+        $node->enabled = $role !== 'global';
+        expect(Craft::$app->elements->saveElement($node))->toBeTrue();
+
+        if ($role === 'localized') {
+            $localized = Node::find()->id($node->id)->siteId($secondary->id)->status(null)->one();
+            $localized->setEnabledForSite(false);
+            expect(Craft::$app->elements->saveElement($localized, true, false))->toBeTrue();
+        }
+    }
+
+    $statuses = static function(int $menuId): array {
+        $statuses = [];
+
+        foreach (Node::find()->menuId($menuId)->site('*')->status(null)->all() as $node) {
+            $statuses[$node->classes . ':' . $node->siteId] = [$node->enabled, $node->getEnabledForSite()];
+        }
+
+        ksort($statuses);
+
+        return $statuses;
+    };
+    $original = $statuses($menu->id);
+
+    $source->enabled = false;
+    expect(Craft::$app->elements->saveElement($source))->toBeTrue();
+    $payload = verbb\navigation\helpers\ImportExportHelper::generateMenuExport($menu);
+    $result = verbb\navigation\helpers\ImportExportHelper::importMenuFromJson(json_encode($payload));
+    expect($result->errors)->toBe([])
+        ->and($statuses($result->menu->id))->toBe($statuses($menu->id));
+
+    $source->enabled = true;
+    expect(Craft::$app->elements->saveElement($source))->toBeTrue();
+    expect($statuses($menu->id))->toBe($original)
+        ->and($statuses($result->menu->id))->toBe($original);
+});
