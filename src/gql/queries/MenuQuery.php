@@ -176,5 +176,11 @@ class MenuQuery extends Query
         if (!$nav instanceof MenuSettings || !GqlHelper::canQueryMenu($nav)) {
             throw new UserError('Menu not found or not authorized for this schema.');
         }
+
+        // These queries have no site argument. They read the menu for the site the request is on,
+        // so the schema needs access to that site as well as the menu.
+        if (!GqlHelper::canQuerySite((int)Craft::$app->getSites()->getCurrentSite()->id)) {
+            throw new UserError('Menu not found or not authorized for this schema.');
+        }
     }
 }

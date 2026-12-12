@@ -204,6 +204,38 @@ it('still resolves navigationContext under a full-access schema', function() {
     });
 });
 
+it('rejects current-request menu queries for a site outside the schema scope', function(string $field, string $selection) {
+    $primarySite = Craft::$app->getSites()->getPrimarySite();
+    $secondarySite = NavigationFixtureFactory::existingSecondarySite();
+    $menu = NavigationFixtureFactory::menu();
+    NavigationFixtureFactory::customNode($menu, 'Primary only', '/primary-only');
+
+    $result = fn(string $siteUid): array => WebRequestSimulator::withAbsoluteUrl(
+        rtrim($primarySite->getBaseUrl(), '/') . '/primary-only',
+        fn(): array => Craft::$app->getGql()->executeQuery(new GqlSchema([
+            'name' => 'Restricted sites ' . $siteUid,
+            'scope' => [
+                'sites.' . $siteUid . ':read',
+                'navigationMenus.' . $menu->uid . ':read',
+            ],
+        ]), "query(\$handle: String!) { {$field}(menuHandle: \$handle) {$selection} }", ['handle' => $menu->handle]),
+    );
+
+    expect(Craft::$app->getSites()->getCurrentSite()->id)->toBe($primarySite->id);
+
+    $denied = $result($secondarySite->uid);
+    $allowed = $result($primarySite->uid);
+
+    expect($denied['data'][$field] ?? null)->toBeNull()
+        ->and($denied['errors'] ?? [])->not->toBeEmpty()
+        ->and(json_encode($denied))->not->toContain('Primary only')
+        ->and($allowed['errors'] ?? [])->toBe([])
+        ->and(json_encode($allowed['data'][$field]))->toContain('Primary only');
+})->with([
+    'context' => ['navigationContext', '{ current { title } }'],
+    'breadcrumbs' => ['navigationMenuBreadcrumbs', '{ title }'],
+]);
+
 it('hides linked entry elements outside the schema section scope', function() {
     $nav = NavigationFixtureFactory::menu();
     $allowedSection = NavigationFixtureFactory::entrySection();
