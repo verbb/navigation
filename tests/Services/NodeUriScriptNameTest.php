@@ -184,3 +184,18 @@ it('gives stored and projected nodes for the same entry the same nodeUri in Grap
     expect($stored['nodeUri'])->toBe($entry->uri);
     expect($projected[0]['nodeUri'])->toBe($entry->uri);
 });
+
+it('preserves a site URL embedded in a custom link query', function() {
+    $menu = F::menu();
+    nodeUriRequest(false, function() use ($menu) {
+        $base = UrlHelper::siteUrl('');
+        $query = '?event=' . $base . 'events';
+
+        foreach (['https://calendar.example.test/add' => 'https://calendar.example.test/add', $base . 'share' => 'share'] as $prefix => $expected) {
+            $node = F::customNode($menu, 'Event', $prefix . $query);
+            $saved = Node::find()->id($node->id)->one();
+
+            expect($saved->getNodeUri())->toBe($expected . $query);
+        }
+    });
+});

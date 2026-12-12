@@ -1024,7 +1024,8 @@ class Node extends Element
         $url = $this->getUrl();
 
         if ($url !== null && $url !== '') {
-            $uri = str_replace(UrlHelper::siteUrl('', null, null, $this->siteId), '', $url);
+            $baseUrl = UrlHelper::siteUrl('', null, null, $this->siteId);
+            $uri = str_starts_with($url, $baseUrl) ? substr($url, strlen($baseUrl)) : $url;
 
             return $this->_uriFromPathParam($uri);
         }
