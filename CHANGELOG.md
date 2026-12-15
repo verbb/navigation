@@ -13,6 +13,7 @@
 - Changed enabling, disabling, deleting, restoring or duplicating a node in the menu builder to no longer run a database query for each node in the menu when it returns the updated node list.
 - Changed saving a menu in the menu builder after moving nodes to no longer run a database query for each node in the menu while validating the new structure.
 - Changed the menu builder to create each node’s actions menu when it’s first opened, so menus with many expanded nodes load faster and use less memory.
+- Changed the menu builder to work out each node’s available Move actions from one pass over the menu, so selecting, collapsing and expanding nodes responds faster in large menus with many nodes showing.
 
 ### Fixed
 - Fixed two low-severity information disclosure vulnerabilities.

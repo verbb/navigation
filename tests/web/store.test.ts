@@ -12,6 +12,13 @@ import {
 import { baselineMoves } from '../../src/web/src/utils/tree';
 import { formatBuilderError } from '../../src/web/src/utils/builderError';
 import { computeNodeSelection, type NodeSelectionState } from '../../src/web/src/utils/selection';
+import {
+  canIndentNode,
+  canOutdentNode,
+  getNextSibling,
+  getNodeMoveCapabilities,
+  getPreviousSibling,
+} from '../../src/web/src/utils/nodeMoveActions';
 import type { BuilderNode, BuilderState } from '../../src/web/src/types';
 
 const nodes = [1, 2, 3].map(id => ({ id, title: `Node ${id}`, level: 1, parentId: null,
@@ -520,4 +527,47 @@ test('copy dialog receives a failure result and can retry without losing its opt
   });
   assert.equal(await store.getState().copyNodesToSite([1], 2, true, true), false);
   assert.equal(await store.getState().copyNodesToSite([1], 2, true, true), true);
+});
+
+test('row move flags match the sibling, indent and outdent helpers for every node and depth limit', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const tree: BuilderNode[] = [];
+  const ancestors: BuilderNode[] = [];
+  for (let id = 1; id <= 400; id++) {
+    const previousLevel = tree.length ? tree[tree.length - 1].level : 0;
+    const level = Math.min(6, 1 + Math.floor(random() * (previousLevel + 1)));
+    ancestors.length = level - 1;
+    const node = { id, title: `Node ${id}`, level, parentId: ancestors[level - 2]?.id ?? null,
+      hasDescendants: false, pendingDelete: false } as BuilderNode;
+    ancestors.push(node);
+    tree.push(node);
+  }
+  // Levels that disagree with parent IDs reach the subtree helper's descendant check.
+  const inconsistent = tree.map((node, i) => {
+    if (i % 37 === 5 && node.level > 2) return { ...node, level: node.level - 1 };
+    return i % 41 === 7 && node.level > 3 ? { ...node, level: node.level - 2 } : node;
+  });
+  // A different array of the same nodes must not reuse another array's index.
+  const rotated = [...tree.slice(150), ...tree.slice(0, 150)];
+  const expected = (list: BuilderNode[], nodeId: number, maxLevels: number | null) => {
+    const allowNested = maxLevels === null || maxLevels > 1;
+    return {
+      canMoveUp: getPreviousSibling(list, nodeId) !== null,
+      canMoveDown: getNextSibling(list, nodeId) !== null,
+      canMoveLeft: allowNested && canOutdentNode(list, nodeId, maxLevels),
+      canMoveRight: allowNested && canIndentNode(list, nodeId, maxLevels),
+    };
+  };
+  const seen = new Set<string>();
+  for (const list of [tree, inconsistent, rotated]) {
+    for (const maxLevels of [null, 1, 2, 3, 4, 5, 6]) {
+      for (const nodeId of [...list.map(node => node.id), 999]) {
+        const flags = getNodeMoveCapabilities(list, nodeId, maxLevels);
+        assert.deepEqual(flags, expected(list, nodeId, maxLevels), `node ${nodeId}, maxLevels ${maxLevels}`);
+        for (const [flag, value] of Object.entries(flags)) seen.add(`${flag}:${value}`);
+      }
+    }
+  }
+  assert.equal(seen.size, 8, 'Every flag must be both true and false somewhere in the sweep');
 });

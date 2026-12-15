@@ -128,8 +128,22 @@ export function getSubtreeRange(nodes: BuilderNode[], nodeId: number): SubtreeRa
     return { start: -1, end: -1 };
   }
 
-  const rootLevel = nodes[start].level;
   const nodeMap = new Map(nodes.map((node) => [node.id, node]));
+
+  return { start, end: getSubtreeEnd(nodes, start, nodeMap) };
+}
+
+/**
+ * Exclusive end index of the subtree rooted at `nodes[start]`. `nodeMap` maps each node ID in
+ * `nodes` to its node, so callers checking many rows of one array can build it once.
+ */
+export function getSubtreeEnd(
+  nodes: BuilderNode[],
+  start: number,
+  nodeMap: Map<number, BuilderNode>,
+): number {
+  const nodeId = nodes[start].id;
+  const rootLevel = nodes[start].level;
   let end = start + 1;
 
   while (end < nodes.length) {
@@ -143,7 +157,7 @@ export function getSubtreeRange(nodes: BuilderNode[], nodeId: number): SubtreeRa
     break;
   }
 
-  return { start, end };
+  return end;
 }
 
 function getSubtreeRelativeDepths(subtree: BuilderNode[], rootId: number): Map<number, number> {
