@@ -557,6 +557,8 @@ class NodeRead extends Component
                     $rowsById[$row['id']] = $row;
                 }
 
+                $populated = [];
+
                 foreach ($nodeGroup['nodes'] as [$node, $identity]) {
                     if (!$this->_canApplyLinkedElement($node, $identity, $batch)) {
                         continue;
@@ -567,8 +569,19 @@ class NodeRead extends Component
 
                     // Hydration callbacks may explicitly assign an element or change the link.
                     if ($this->_canApplyLinkedElement($node, $identity, $batch)) {
-                        $node->setElement(reset($elements) ?: null);
+                        $element = reset($elements) ?: null;
+                        $node->setElement($element);
+
+                        if ($element) {
+                            $populated[] = $element;
+                        }
                     }
+                }
+
+                // Each row is populated on its own, so give the elements the whole batch as their query result,
+                // as one query would. Craft's lazy eager-loading (authors, `eagerly()`) then loads them together.
+                foreach ($populated as $element) {
+                    $element->elementQueryResult = $populated;
                 }
 
                 continue;

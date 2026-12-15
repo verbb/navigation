@@ -7,6 +7,7 @@
 - The `navigationContext` and `navigationMenuBreadcrumbs` GraphQL queries now return an error when the schema can’t query the site the request is made on.
 - Changed `craft.navigation.tree()` with `withLinkedElements` to load linked entries’ and categories’ parents and authors together, rather than running a database query for each linked element.
 - Changed `craft.navigation.tree()` to load relation field values for all nodes together, rather than running a database query for each node for every relation field, such as an Assets or Entries field, in the menu’s field layout.
+- Linked elements loaded lazily from node queries now load authors and eager-loaded relation fields for their whole batch at once, instead of running a separate query per element.
 - Changed the Full cache profile to load linked elements’ parents and authors together when caching a menu, rather than with a query per element.
 - Changed enabling, disabling, deleting, restoring or duplicating a node in the menu builder to no longer run a database query for each node in the menu when it returns the updated node list.
 - Changed saving a menu in the menu builder after moving nodes to no longer run a database query for each node in the menu while validating the new structure.
