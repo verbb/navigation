@@ -14,6 +14,7 @@ use verbb\navigation\nodetypes\Dynamic;
 use Craft;
 use craft\base\Component;
 use craft\base\ElementInterface;
+use craft\elements\Entry;
 use craft\fields\BaseRelationField;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\Json;
@@ -471,6 +472,10 @@ class NavigationCache extends Component
 
         if ($profile === self::PROFILE_STANDARD || $profile === self::PROFILE_FULL) {
             $fieldValues = $this->_serializeFieldValues($nodes);
+        }
+
+        if ($profile === self::PROFILE_FULL) {
+            $this->_eagerLoadSnapshotRelations($nodes);
         }
 
         foreach ($nodes as $key => $node) {
@@ -942,5 +947,56 @@ class NavigationCache extends Component
             'siteId' => $siteId,
             'nodeId' => $nodeId,
         ]));
+    }
+
+    /**
+     * Loads what the Full profile's element snapshots read, for every linked element at once.
+     *
+     * `toArray()` includes a structure element's `parentId` and an entry's `authorIds`, which run a query per element
+     * when they aren't loaded. This matches the batch `NodeMcpTools` uses for its menu tree. The batched parent query
+     * uses IDs, which gives narrower template cache tags than the per-element queries, so add the element type's tags too.
+     */
+    private function _eagerLoadSnapshotRelations(array $nodes): void
+    {
+        $elements = [];
+
+        foreach ($nodes as $node) {
+            if ($node instanceof NodeElement && ($element = $node->getElement())) {
+                $elements[$element::class][(int)$element->siteId][spl_object_id($element)] = $element;
+            }
+        }
+
+        $elementsService = Craft::$app->getElements();
+
+        foreach ($elements as $class => $elementsBySite) {
+            $authors = is_a($class, Entry::class, true) ? ['authors'] : [];
+            $structured = false;
+
+            foreach ($elementsBySite as $siteElements) {
+                $structureElements = [];
+                $otherElements = [];
+
+                foreach ($siteElements as $element) {
+                    if ($element->structureId) {
+                        $structureElements[] = $element;
+                    } else {
+                        $otherElements[] = $element;
+                    }
+                }
+
+                if ($structureElements) {
+                    $structured = true;
+                    $elementsService->eagerLoadElements($class, $structureElements, [['parent', ['status' => null]], ...$authors]);
+                }
+
+                if ($authors && $otherElements) {
+                    $elementsService->eagerLoadElements($class, $otherElements, $authors);
+                }
+            }
+
+            if ($structured && $elementsService->getIsCollectingCacheInfo()) {
+                $elementsService->collectCacheTags(['element', "element::$class", "element::$class::*"]);
+            }
+        }
     }
 }
