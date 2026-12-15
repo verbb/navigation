@@ -17,6 +17,7 @@ use craft\base\Component;
 use craft\base\ElementInterface;
 use craft\db\QueryAbortedException;
 use craft\elements\db\EagerLoadPlan;
+use craft\elements\Entry;
 use craft\elements\User;
 
 use WeakMap;
@@ -430,6 +431,10 @@ class NodeRead extends Component
             $this->eagerLoadLinkedElements($nodes);
         }
 
+        if ($includeLinkedElements) {
+            $this->_eagerLoadSerializedElementRelations($nodes);
+        }
+
         $nestedKeys = [];
 
         foreach (NodeHierarchy::childrenByParent($nodes) as $children) {
@@ -795,6 +800,85 @@ class NodeRead extends Component
                 $node->getChildren(),
             ),
         ];
+    }
+
+    /**
+     * Loads what serializing the tree's linked and projected elements reads, for all of them at once.
+     *
+     * `toArray()` includes a structure element's `parentId`, which runs an ancestor query per element when the parent
+     * isn't loaded. This matches the batch `NodeMcpTools` uses for its menu tree. The batched parent query uses IDs,
+     * which gives narrower template cache tags than the per-element queries, so add the element type's tags too.
+     */
+    private function _eagerLoadSerializedElementRelations(array $nodes): void
+    {
+        $elements = [];
+        $seen = [];
+
+        $collect = function(NodeElement|ProjectedNode $node) use (&$collect, &$elements, &$seen): void {
+            if (isset($seen[spl_object_id($node)])) {
+                return;
+            }
+
+            $seen[spl_object_id($node)] = true;
+
+            if ($element = $node->getElement()) {
+                $elements[$element::class][(int)$element->siteId][spl_object_id($element)] = $element;
+            }
+
+            if ($node instanceof ProjectedNode) {
+                $children = $node->getChildren();
+            } else {
+                $children = $node->getProjectedChildren();
+
+                // Filtered results still serialize their children, so follow the ones the hierarchy already wired
+                if ($node->hasEagerLoadedElements('children')) {
+                    array_push($children, ...$node->getEagerLoadedElements('children')->all());
+                }
+            }
+
+            foreach ($children as $child) {
+                $collect($child);
+            }
+        };
+
+        foreach ($nodes as $node) {
+            if ($node instanceof NodeElement || $node instanceof ProjectedNode) {
+                $collect($node);
+            }
+        }
+
+        $elementsService = Craft::$app->getElements();
+
+        foreach ($elements as $class => $elementsBySite) {
+            $authors = is_a($class, Entry::class, true) ? ['authors'] : [];
+            $structured = false;
+
+            foreach ($elementsBySite as $siteElements) {
+                $structureElements = [];
+                $otherElements = [];
+
+                foreach ($siteElements as $element) {
+                    if ($element->structureId) {
+                        $structureElements[] = $element;
+                    } else {
+                        $otherElements[] = $element;
+                    }
+                }
+
+                if ($structureElements) {
+                    $structured = true;
+                    $elementsService->eagerLoadElements($class, $structureElements, [['parent', ['status' => null]], ...$authors]);
+                }
+
+                if ($authors && $otherElements) {
+                    $elementsService->eagerLoadElements($class, $otherElements, $authors);
+                }
+            }
+
+            if ($structured && $elementsService->getIsCollectingCacheInfo()) {
+                $elementsService->collectCacheTags(['element', "element::$class", "element::$class::*"]);
+            }
+        }
     }
 
     private function _resolveHierarchySourceNodes(NodeQuery $query, array $resultNodes): array
