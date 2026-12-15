@@ -86,6 +86,8 @@ Calling `context()` with just the menu handle, as above, is the simplest choice.
 
 Saving, enabling, disabling, moving or deleting a node clears the cached HTML. When the menu’s query uses the tree cache, anything that clears the menu from Navigation’s cache clears it too, including `craft.navigation.invalidateCache()`. Both rely on the menu’s query running inside the `{% cache %}` tag, as it does in the included partial above. Add anything else the menu depends on to the key, such as the logged-in user or a request parameter.
 
+When the menu’s query loads more than 100 linked entries for one site, or more than 100 linked elements of another type such as categories, saving any element of that type clears the cached HTML, including entry drafts as they autosave. Above 100 elements, Craft tags the cache with the whole element type rather than each element, to keep the number of cache tags down. The next visitor after each save renders the menu again, so on a site where editors are working the cached menu is rebuilt more often.
+
 ## Refresh Cached Menus
 
 Normal menu and node saves invalidate Navigation’s cache automatically. Linked content and Dynamic source changes also trigger invalidation. To clear a menu explicitly while diagnosing a stale result, run this temporarily in a Twig template:
