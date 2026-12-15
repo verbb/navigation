@@ -12,6 +12,7 @@ use verbb\navigation\models\NavigationContext;
 use verbb\navigation\models\ProjectedNode;
 
 use Craft;
+use craft\fields\BaseRelationField;
 use craft\helpers\Template;
 use craft\web\View;
 
@@ -100,12 +101,12 @@ class NavigationVariable
     public function tree($criteria = null, array $options = []): array
     {
         $includeLinkedElements = (bool)($options['withLinkedElements'] ?? false);
+        $nodes = $this->nodes($criteria)->withNodeHierarchy(true)->all();
 
-        return Navigation::$plugin->getNodeRead()->buildNodeTree(
-            $this->nodes($criteria)->withNodeHierarchy(true)->all(),
-            $includeLinkedElements,
-            true,
-        );
+        // These nodes are only serialized, so load relation field values for all of them at once
+        $this->_eagerLoadRelationFieldsForSerialization($nodes);
+
+        return Navigation::$plugin->getNodeRead()->buildNodeTree($nodes, $includeLinkedElements, true);
     }
 
     public function getActiveNode($criteria = null, $includeChildren = false): NodeElement|ProjectedNode|null
@@ -184,5 +185,68 @@ class NavigationVariable
     public function renderMigrationOutput(array $lines): Markup
     {
         return Template::raw(MigrationResult::renderLinesHtml($lines));
+    }
+
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * Craft serializes a relation field that isn't eager-loaded with a query of its own, so `tree()` would run one
+     * query per node for each relation field in the menu's node layout. Eager-load them with the criteria Craft's
+     * `BaseRelationField` serializes with (any status, drafts and site), as `NavigationCache` does for cache writes.
+     * The nodes come from a query `tree()` runs itself and are never returned, so templates don't see these values.
+     */
+    private function _eagerLoadRelationFieldsForSerialization(array $nodes): void
+    {
+        $nodes = array_values($nodes);
+        $groups = [];
+        $seen = [];
+
+        // Eager-loading resolves fields per source site, and a handle can be a relation field in one layout but a
+        // different field type in another, so batch per site and layout. Filtered results still serialize their
+        // children, so include those.
+        for ($i = 0; $i < count($nodes); $i++) {
+            $node = $nodes[$i];
+
+            if (!$node instanceof NodeElement || isset($seen[spl_object_id($node)])) {
+                continue;
+            }
+
+            $seen[spl_object_id($node)] = true;
+
+            // Only follow children the hierarchy already wired, which never runs a query
+            if ($node->hasEagerLoadedElements('children')) {
+                array_push($nodes, ...$node->getEagerLoadedElements('children')->all());
+            }
+
+            $handles = [];
+
+            foreach ($node->getFieldLayout()?->getCustomFields() ?? [] as $field) {
+                // Keep values the caller eager-loaded with its own criteria
+                if ($field instanceof BaseRelationField && !$node->hasEagerLoadedElements($field->handle)) {
+                    $handles[] = $field->handle;
+                }
+            }
+
+            if (!$handles) {
+                continue;
+            }
+
+            $groupKey = $node->siteId . ':' . $node->fieldLayoutId . ':' . implode(',', $handles);
+            $groups[$groupKey]['handles'] = $handles;
+            $groups[$groupKey]['nodes'][] = $node;
+        }
+
+        foreach ($groups as $group) {
+            $with = array_map(fn(string $handle) => [$handle, [
+                'status' => null,
+                'drafts' => null,
+                'siteId' => '*',
+                'unique' => true,
+            ]], $group['handles']);
+
+            Craft::$app->getElements()->eagerLoadElements(NodeElement::class, $group['nodes'], $with);
+        }
     }
 }

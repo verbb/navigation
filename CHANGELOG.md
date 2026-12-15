@@ -6,6 +6,7 @@
 - Previews now only show a Dynamic node’s unpublished items to a signed-in user who can view them. Other people opening a preview link see the live items, as do previews on a front end where the user isn’t signed in, such as one on another domain. Queries using `includePendingProjections()` still include every item.
 - The `navigationContext` and `navigationMenuBreadcrumbs` GraphQL queries now return an error when the schema can’t query the site the request is made on.
 - Changed `craft.navigation.tree()` with `withLinkedElements` to load linked entries’ and categories’ parents and authors together, rather than running a database query for each linked element.
+- Changed `craft.navigation.tree()` to load relation field values for all nodes together, rather than running a database query for each node for every relation field, such as an Assets or Entries field, in the menu’s field layout.
 - Changed enabling, disabling, deleting, restoring or duplicating a node in the menu builder to no longer run a database query for each node in the menu when it returns the updated node list.
 - Changed saving a menu in the menu builder after moving nodes to no longer run a database query for each node in the menu while validating the new structure.
 
