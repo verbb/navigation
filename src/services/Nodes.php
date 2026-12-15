@@ -154,7 +154,8 @@ class Nodes extends Component
 
         $typeValues = $this->_linkedNodeTypeValues($element);
 
-        if (!$typeValues) {
+        // Most saved elements aren't linked to a node, so check the nodes table before running a full node query
+        if (!$typeValues || !(new Query())->from('{{%navigation_nodes}}')->where(['elementId' => $element->id])->exists()) {
             return;
         }
 

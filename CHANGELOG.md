@@ -10,6 +10,7 @@
 - Linked elements loaded lazily from node queries now load authors and eager-loaded relation fields for their whole batch at once, instead of running a separate query per element.
 - Changed the Full cache profile to load linked elements’ parents and authors together when caching a menu, rather than with a query per element.
 - Changed writing a menu to the cache with the Standard or Full profile to load Matrix fields in the menu’s field layout for all nodes at once, rather than with a database query for each node.
+- Changed saving an element to check whether any node links to it before loading nodes, so saving or resaving content that no menu links to is faster.
 - Changed enabling, disabling, deleting, restoring or duplicating a node in the menu builder to no longer run a database query for each node in the menu when it returns the updated node list.
 - Changed saving a menu in the menu builder after moving nodes to no longer run a database query for each node in the menu while validating the new structure.
 - Changed the menu builder to create each node’s actions menu when it’s first opened, so menus with many expanded nodes load faster and use less memory.
