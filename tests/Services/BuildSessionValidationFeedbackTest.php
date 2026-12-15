@@ -155,3 +155,60 @@ it('runs custom node validation against the proposed structure', function() {
 
     expect($reloaded->getParentId())->toBeNull();
 });
+
+it('gives custom node validation the stored parents and lazy children queries', function() {
+    $menu = F::menu();
+    $grand = F::customNode($menu, 'Grand', '/grand');
+    $parent = F::customNode($menu, 'Parent', '/parent', $grand);
+    $childOn = F::customNode($menu, 'Child on', '/child-on', $parent);
+    $childOff = F::customNode($menu, 'Child off', '/child-off', $parent);
+    $childOff->enabled = false;
+    expect(Craft::$app->getElements()->saveElement($childOff))->toBeTrue();
+    $siteId = (int)$grand->siteId;
+
+    // What a fresh read gives a validator, read outside any publish.
+    $expected = [];
+
+    foreach ([$grand, $parent, $childOn, $childOff] as $node) {
+        $fresh = Node::find()->id($node->id)->siteId($siteId)->status(null)->one();
+        $expected[$node->id] = [$fresh->getParent()?->id, $fresh->getChildren()->ids()];
+    }
+
+    ksort($expected);
+
+    $seen = [];
+    $record = static function($event) use ($menu, &$seen) {
+        if ($event->sender instanceof Node && $event->sender->menuId === $menu->id) {
+            $children = $event->sender->getChildren();
+            // Validators may use the query API on children.
+            expect($children)->toBeInstanceOf(\verbb\navigation\elements\db\NodeQuery::class);
+            $seen[$event->sender->id] = [$event->sender->getParent()?->id, $children->ids()];
+        }
+    };
+
+    Event::on(Node::class, Node::EVENT_BEFORE_VALIDATE, $record);
+
+    try {
+        $sessions = N::$plugin->getBuildSessions();
+        $grandMove = ['elementId' => $grand->id, 'parentId' => null, 'prevId' => null];
+        $parentMove = ['elementId' => $parent->id, 'parentId' => $grand->id, 'prevId' => null];
+        $childOnMove = ['elementId' => $childOn->id, 'parentId' => $parent->id, 'prevId' => null];
+        $childOffMove = ['elementId' => $childOff->id, 'parentId' => $parent->id, 'prevId' => $childOn->id];
+        $publish = function(array $moves) use ($sessions, $menu, $siteId, &$seen) {
+            $seen = [];
+            $sessions->publish($sessions->getOrCreate($menu->id, $siteId), true, $moves);
+            ksort($seen);
+
+            return $seen;
+        };
+
+        // The whole tree, as the builder sends it.
+        expect($publish([$grandMove, $parentMove, $childOnMove, $childOffMove]))->toBe($expected);
+
+        // A payload that omits the middle node, which other clients may send.
+        expect($publish([$grandMove, $childOnMove, $childOffMove]))
+            ->toBe(array_intersect_key($expected, array_flip([$grand->id, $childOn->id, $childOff->id])));
+    } finally {
+        Event::off(Node::class, Node::EVENT_BEFORE_VALIDATE, $record);
+    }
+});

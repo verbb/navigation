@@ -3,6 +3,7 @@ namespace verbb\navigation\services;
 
 use verbb\navigation\Navigation;
 use verbb\navigation\elements\Node as NodeElement;
+use verbb\navigation\helpers\NodeHierarchy;
 use verbb\navigation\helpers\StructureMovePlanner;
 use verbb\navigation\helpers\StructureLimits;
 use verbb\navigation\models\BuildSession as BuildSessionModel;
@@ -756,6 +757,20 @@ class BuildSessions extends Component
             ->menuId($menuId)
             ->status(null)
             ->all();
+
+        // CP queries don't wire hierarchy, so set parents in memory rather than querying each node's parent to validate it.
+        // Children stay lazy queries, which custom validators may rely on.
+        $childrenByParent = NodeHierarchy::childrenByParent($nodes);
+
+        foreach ($nodes as $node) {
+            if ((int)$node->level === 1) {
+                $node->setParent(null);
+            }
+
+            foreach ($childrenByParent[$node->id . ':' . (int)$node->siteId] ?? [] as $child) {
+                $child->setParent($node);
+            }
+        }
 
         foreach ($nodes as $node) {
             if ($node->validate()) {
