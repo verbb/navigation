@@ -63,6 +63,7 @@ class BuildSessionsController extends Controller
                 $publish,
             );
         }
+
         return $publish();
     }
 
@@ -163,7 +164,12 @@ class BuildSessionsController extends Controller
             'changeCount' => $session ? $session->getChangeCount(true) : 0,
             'session' => $session ? Navigation::$plugin->getBuilderState()->sessionToArray($session) : null,
             'nodes' => Navigation::$plugin->getBuilderState()->nodesToArray(
-                Node::find()->menuId($menuId)->siteId($siteId)->status(null)->orderBy(['structureelements.lft' => SORT_ASC])->all(),
+                // CP queries don't wire hierarchy, so set parents in memory rather than querying each node's parent
+                Navigation::$plugin->getNodeRead()->assembleNodeHierarchy(
+                    Node::find()->menuId($menuId)->siteId($siteId)->status(null)->orderBy(['structureelements.lft' => SORT_ASC])->all(),
+                    true,
+                    false,
+                ),
             ),
         ]);
     }

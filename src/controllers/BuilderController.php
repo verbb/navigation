@@ -33,6 +33,7 @@ class BuilderController extends Controller
     {
         $this->requirePostRequest();
         $this->requireAcceptsJson();
+
         [, , $menu] = $this->_requireBuilderMenuContext();
 
         return BuilderStructureRevision::trackMutation($menu, fn() => $this->_stageDelete());
@@ -42,6 +43,7 @@ class BuilderController extends Controller
     {
         $this->requirePostRequest();
         $this->requireAcceptsJson();
+
         [, , $menu] = $this->_requireBuilderMenuContext();
 
         $duplicate = fn() => BuilderStructureRevision::trackMutation($menu, fn() => $this->_duplicateNodes());
@@ -439,9 +441,7 @@ class BuilderController extends Controller
             return $this->asSuccess(Craft::t('navigation', 'Node deleted.'), [
                 'structureRevision' => BuilderStructureRevision::get($nav),
                 'session' => null,
-                'nodes' => Navigation::$plugin->getBuilderState()->nodesToArray(
-                    Node::find()->menuId($menuId)->siteId($siteId)->status(null)->orderBy(['structureelements.lft' => SORT_ASC])->all(),
-                ),
+                'nodes' => Navigation::$plugin->getBuilderState()->nodesToArray($this->_builderNodes($menuId, $siteId)),
             ]);
         }
 
@@ -460,9 +460,7 @@ class BuilderController extends Controller
         return $this->asSuccess(Craft::t('navigation', 'Node staged for deletion. Save menu to apply.'), [
             'structureRevision' => BuilderStructureRevision::get($nav),
             'session' => $session ? $buildSessions->sessionToArray($session) : null,
-            'nodes' => Navigation::$plugin->getBuilderState()->nodesToArray(
-                Node::find()->menuId($menuId)->siteId($siteId)->status(null)->orderBy(['structureelements.lft' => SORT_ASC])->all(),
-            ),
+            'nodes' => Navigation::$plugin->getBuilderState()->nodesToArray($this->_builderNodes($menuId, $siteId)),
         ]);
     }
 
@@ -583,10 +581,16 @@ class BuilderController extends Controller
         return $this->asSuccess($message, array_merge([
             'structureRevision' => BuilderStructureRevision::get(Navigation::$plugin->getMenus()->getMenuById($menuId)),
             'session' => $session ? $buildSessions->sessionToArray($session) : null,
-            'nodes' => Navigation::$plugin->getBuilderState()->nodesToArray(
-                Node::find()->menuId($menuId)->siteId($siteId)->status(null)->orderBy(['structureelements.lft' => SORT_ASC])->all(),
-            ),
+            'nodes' => Navigation::$plugin->getBuilderState()->nodesToArray($this->_builderNodes($menuId, $siteId)),
         ], $extra));
+    }
+
+    private function _builderNodes(int $menuId, int $siteId): array
+    {
+        $nodes = Node::find()->menuId($menuId)->siteId($siteId)->status(null)->orderBy(['structureelements.lft' => SORT_ASC])->all();
+
+        // CP queries don't wire hierarchy, so set parents in memory rather than querying each node's parent
+        return Navigation::$plugin->getNodeRead()->assembleNodeHierarchy($nodes, true, false);
     }
 
     private function _getMenuContentContext(int $menuId, int $siteId): array
