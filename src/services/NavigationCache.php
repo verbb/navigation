@@ -16,6 +16,7 @@ use craft\base\Component;
 use craft\base\ElementInterface;
 use craft\elements\Entry;
 use craft\fields\BaseRelationField;
+use craft\fields\Matrix;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\Json;
 use craft\helpers\UrlHelper;
@@ -595,12 +596,16 @@ class NavigationCache extends Component
     // =========================================================================
 
     /**
-     * Serializes node field values with relation fields loaded in one batch.
+     * Serializes node field values with relation and Matrix fields loaded in one batch.
      *
      * Serializing a relation field's query value runs its own `ids()` query, so a menu with
      * an Assets or Entries field otherwise runs one query per node for each field. Eager-loading
      * with the criteria Craft's `BaseRelationField` uses for serialization (any status, drafts
      * and site) gives the same IDs in the same order.
+     *
+     * A Matrix field's value is a query for the node's nested entries, which serializing runs once
+     * per node. Craft's own eager-loading criteria for Matrix match that query (live entries for the
+     * node's site, owned by the node, in their sort order), so they're used as they are.
      *
      * This works on clones, because the original nodes are returned to templates, which expect
      * relation values to stay element queries filtered to live elements.
@@ -617,19 +622,25 @@ class NavigationCache extends Component
             }
 
             $handles = [];
+            $matrixHandles = [];
 
             foreach ($node->getFieldLayout()?->getCustomFields() ?? [] as $field) {
                 if ($field instanceof BaseRelationField) {
                     $handles[] = $field->handle;
+                } elseif ($field::class === Matrix::class && !$node->hasEagerLoadedElements($field->handle)) {
+                    // Only Craft's own Matrix field, since a subclass or another nested-element field may serialize
+                    // its value differently. Entries a caller already eager-loaded are serialized as they are.
+                    $matrixHandles[] = $field->handle;
                 }
             }
 
-            if (!$handles) {
+            if (!$handles && !$matrixHandles) {
                 continue;
             }
 
-            $groupKey = $node->siteId . ':' . $node->fieldLayoutId;
+            $groupKey = $node->siteId . ':' . $node->fieldLayoutId . ':' . implode(',', $matrixHandles);
             $groups[$groupKey]['handles'] = $handles;
+            $groups[$groupKey]['matrixHandles'] = $matrixHandles;
             $groups[$groupKey]['nodes'][$key] = clone $node;
         }
 
@@ -642,6 +653,9 @@ class NavigationCache extends Component
                 'siteId' => '*',
                 'unique' => true,
             ]], $group['handles']);
+
+            // No criteria, so the field's own eager-loading map applies.
+            array_push($with, ...$group['matrixHandles']);
 
             Craft::$app->getElements()->eagerLoadElements(NodeElement::class, array_values($group['nodes']), $with);
 
