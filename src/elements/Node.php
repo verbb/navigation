@@ -1626,7 +1626,10 @@ class Node extends Element
         $nav = $this->getMenuSettings();
 
         if ($nav->structureId == $structureId) {
-            Craft::$app->getElements()->updateElementSlugAndUri($this, true, true, true);
+            // Nodes have no URIs, so only queue a slug and URI update if that ever changes
+            if (static::hasUris()) {
+                Craft::$app->getElements()->updateElementSlugAndUri($this, true, true, true);
+            }
 
             // If this is the canonical node, update its drafts
             if ($this->getIsCanonical()) {
