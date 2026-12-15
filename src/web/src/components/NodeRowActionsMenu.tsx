@@ -1,4 +1,5 @@
-import { useRef, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 import { Button } from '@verbb/plugin-kit-react/components/Button';
 import {
   DropdownItem,
@@ -29,6 +30,9 @@ type PkSelectDetail = {
 
 export function NodeRowActionsMenu({ node, isDragSession = false, className }: Props) {
   const menuRef = useRef<DropdownMenuHost | null>(null);
+  // Every row has this menu, so its items mount on first open rather than with the row.
+  // Large expanded trees otherwise carry a full set of closed menu items for each row.
+  const [itemsMounted, setItemsMounted] = useState(false);
   const elementType = useBuilderStore((s) => s.state?.elementType ?? '');
   const siteId = useBuilderStore((s) => s.siteId);
   const nodes = useBuilderStore((s) => s.nodes);
@@ -52,6 +56,14 @@ export function NodeRowActionsMenu({ node, isDragSession = false, className }: P
   /** Queue work until the menu finishes hiding — avoids remount/teardown races. */
   const afterClose = (action: () => void) => {
     runAfterMenuClose(menuRef.current, action);
+  };
+
+  // `pk-show` fires just before the menu lays out and positions its panel, so the items
+  // render synchronously here. A normal state update lands after the panel was placed empty.
+  const handleMenuShow = () => {
+    if (!itemsMounted) {
+      flushSync(() => setItemsMounted(true));
+    }
   };
 
   // `pk-select` fires on the menu host (overlay-isolation / WA pattern) — not on items.
@@ -129,6 +141,7 @@ export function NodeRowActionsMenu({ node, isDragSession = false, className }: P
         size="sm"
         placement="bottom-end"
         onPkSelect={handleMenuSelect}
+        onPkShow={handleMenuShow}
       >
         <Button
           slot="trigger"
@@ -150,48 +163,52 @@ export function NodeRowActionsMenu({ node, isDragSession = false, className }: P
           <Icon slot="start" icon="ellipsis" />
         </Button>
 
-        <DropdownItem value="edit">
-          <Icon slot="prefix" icon="pen" />
-          {t('Edit')}
-        </DropdownItem>
-        <CopyToSiteMenuItems nodeIds={[node.id]} disabled={node.pendingDelete} />
-        <DescendantScopeMenuItems
-          label={duplicateLabel}
-          icon="clone"
-          includeDeepOption={includeDeepOption}
-          deepAsSubmenu={includeDeepOption}
-          shallowLabel={t('This node')}
-        />
+        {itemsMounted && (
+          <>
+            <DropdownItem value="edit">
+              <Icon slot="prefix" icon="pen" />
+              {t('Edit')}
+            </DropdownItem>
+            <CopyToSiteMenuItems nodeIds={[node.id]} disabled={node.pendingDelete} />
+            <DescendantScopeMenuItems
+              label={duplicateLabel}
+              icon="clone"
+              includeDeepOption={includeDeepOption}
+              deepAsSubmenu={includeDeepOption}
+              shallowLabel={t('This node')}
+            />
 
-        <DropdownSeparator />
+            <DropdownSeparator />
 
-        <DropdownItem value="move-up" disabled={!capabilities.canMoveUp}>
-          <Icon slot="prefix" icon="arrow-up" />
-          {t('Move up')}
-        </DropdownItem>
-        <DropdownItem value="move-down" disabled={!capabilities.canMoveDown}>
-          <Icon slot="prefix" icon="arrow-down" />
-          {t('Move down')}
-        </DropdownItem>
-        <DropdownItem value="move-left" disabled={!capabilities.canMoveLeft}>
-          <Icon slot="prefix" icon="arrow-left" />
-          {t('Move left')}
-        </DropdownItem>
-        <DropdownItem value="move-right" disabled={!capabilities.canMoveRight}>
-          <Icon slot="prefix" icon="arrow-right" />
-          {t('Move right')}
-        </DropdownItem>
+            <DropdownItem value="move-up" disabled={!capabilities.canMoveUp}>
+              <Icon slot="prefix" icon="arrow-up" />
+              {t('Move up')}
+            </DropdownItem>
+            <DropdownItem value="move-down" disabled={!capabilities.canMoveDown}>
+              <Icon slot="prefix" icon="arrow-down" />
+              {t('Move down')}
+            </DropdownItem>
+            <DropdownItem value="move-left" disabled={!capabilities.canMoveLeft}>
+              <Icon slot="prefix" icon="arrow-left" />
+              {t('Move left')}
+            </DropdownItem>
+            <DropdownItem value="move-right" disabled={!capabilities.canMoveRight}>
+              <Icon slot="prefix" icon="arrow-right" />
+              {t('Move right')}
+            </DropdownItem>
 
-        <DropdownSeparator />
+            <DropdownSeparator />
 
-        <DescendantScopeMenuItems
-          label={deleteLabel}
-          icon="xmark"
-          includeDeepOption={includeDeepOption}
-          deepAsSubmenu={includeDeepOption}
-          shallowLabel={t('This node')}
-          destructive
-        />
+            <DescendantScopeMenuItems
+              label={deleteLabel}
+              icon="xmark"
+              includeDeepOption={includeDeepOption}
+              deepAsSubmenu={includeDeepOption}
+              shallowLabel={t('This node')}
+              destructive
+            />
+          </>
+        )}
       </DropdownMenu>
     </div>
   );

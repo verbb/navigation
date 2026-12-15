@@ -85,6 +85,22 @@ try {
   assert.equal(await newWindow.locator('[title], svg title').count(), 0);
   assert.equal(await newWindow.getAttribute('title'), null);
 
+  // Row action menus mount their items on first open. They must exist before the menu lays out its panel,
+  // and opening from the keyboard must still focus the first item.
+  const rowMenu = page.locator('[data-node-id="2"] pk-dropdown-menu');
+  assert.equal(await rowMenu.locator('pk-dropdown-item').count(), 0, 'Closed row menus must not mount their items');
+  await rowMenu.evaluate(menu => menu.addEventListener('pk-show', () => {
+    menu.dataset.itemsAtShow = String(menu.querySelectorAll('pk-dropdown-item').length);
+  }, { once: true }));
+  await rowMenu.getByRole('button', { name: 'Actions for Node 2', exact: true }).focus();
+  await page.keyboard.press('ArrowDown');
+  const highlighted = rowMenu.locator('pk-dropdown-item[data-highlighted]');
+  await highlighted.waitFor({ state: 'attached' });
+  assert.deepEqual(await highlighted.evaluate(item => [item.value, document.activeElement === item]), ['edit', true], 'Keyboard opening must focus the first menu item');
+  assert.notEqual(await rowMenu.getAttribute('data-items-at-show'), '0', 'Menu items must render before the panel is laid out');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('[data-node-id="2"] pk-dropdown-menu').open);
+
   const selectedNodeIds = () => page.evaluate(
     () => window.boundary.store.getState().selectedNodeIds,
   );
