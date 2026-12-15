@@ -578,6 +578,12 @@ class NavigationCache extends Component
             $nodes[] = $node;
         }
 
+        // Give each node the hydrated list as its query result, as populating them from a query does, so Craft's
+        // lazy eager-loading (`eagerly()` on node fields) loads them together instead of per node.
+        foreach ($nodes as $node) {
+            $node->elementQueryResult = $nodes;
+        }
+
         Navigation::$plugin->getNodeRead()->deferLinkedElements($nodes);
         Navigation::$plugin->getNodeRead()->deferMenus($nodes);
 
