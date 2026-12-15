@@ -374,6 +374,8 @@ class BuildSessions extends Component
                 $this->_requireNodeOwnership($session, $nodeToStage);
             }
 
+            $pendingAddsToDelete = [];
+
             foreach ($nodesToStage as $nodeToStage) {
                 $nodeId = (int)$nodeToStage->id;
 
@@ -388,9 +390,7 @@ class BuildSessions extends Component
                         fn(int $id) => $id !== $nodeId,
                     ));
 
-                    if (!$elementsService->deleteElement($nodeToStage, true)) {
-                        throw new UserException(Craft::t('navigation', 'Couldn’t stage node for deletion.'));
-                    }
+                    $pendingAddsToDelete[] = $nodeToStage;
 
                     continue;
                 }
@@ -415,6 +415,14 @@ class BuildSessions extends Component
                 // Builder overlays pending-delete styling from the flag / session.
 
                 if (!$elementsService->saveElement($nodeToStage)) {
+                    throw new UserException(Craft::t('navigation', 'Couldn’t stage node for deletion.'));
+                }
+            }
+
+            // The node comes before its descendants, so deleting in reverse removes the deepest first and Craft never
+            // has to move a node's children up before deleting it.
+            foreach (array_reverse($pendingAddsToDelete) as $pendingAdd) {
+                if (!$elementsService->deleteElement($pendingAdd, true)) {
                     throw new UserException(Craft::t('navigation', 'Couldn’t stage node for deletion.'));
                 }
             }
@@ -556,9 +564,7 @@ class BuildSessions extends Component
                 $this->applyStructureMoves($nav, $siteId, $structureMoves, $stagedDeleteIds);
             }
 
-            foreach ($session->stagedDeletes as $stagedDelete) {
-                $nodeId = (int)$stagedDelete['nodeId'];
-
+            foreach ($this->_deepestFirst($nav, array_keys($stagedDeleteIds)) as $nodeId) {
                 /* @var NodeElement|null $node */
                 $node = NodeElement::find()
                     ->id($nodeId)
@@ -606,7 +612,7 @@ class BuildSessions extends Component
         $transaction = Craft::$app->getDb()->beginTransaction();
 
         try {
-            foreach ($session->addedNodeIds as $nodeId) {
+            foreach ($this->_deepestFirst($nav, $session->addedNodeIds) as $nodeId) {
                 /* @var NodeElement|null $node */
                 $node = NodeElement::find()
                     ->id($nodeId)
@@ -660,6 +666,31 @@ class BuildSessions extends Component
         if ($nav) {
             Navigation::$plugin->getNavigationCache()->invalidateMenuSite($nav->uid, $siteId);
         }
+    }
+
+    /**
+     * Orders node IDs deepest first by their current place in the menu's structure, so deleting them never makes Craft
+     * move a node's children up first. IDs outside the structure keep their order, after the rest.
+     *
+     * @param int[] $nodeIds
+     * @return int[]
+     */
+    private function _deepestFirst(?MenuSettings $nav, array $nodeIds): array
+    {
+        $nodeIds = array_values(array_unique(array_map('intval', $nodeIds)));
+
+        if (!$nav?->structureId || count($nodeIds) < 2) {
+            return $nodeIds;
+        }
+
+        $ordered = (new Query())
+            ->select(['elementId'])
+            ->from(['{{%structureelements}}'])
+            ->where(['structureId' => $nav->structureId, 'elementId' => $nodeIds])
+            ->orderBy(['lft' => SORT_DESC])
+            ->column();
+
+        return array_values(array_unique(array_merge(array_map('intval', $ordered), $nodeIds)));
     }
 
     private function _deleteSession(BuildSessionModel $session): void

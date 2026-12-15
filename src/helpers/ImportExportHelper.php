@@ -922,6 +922,9 @@ class ImportExportHelper
             ->status(null)
             ->all();
 
+        // Delete deepest first, so Craft never has to move a node's children up before deleting it.
+        usort($nodes, fn(Node $a, Node $b) => (int)$b->lft <=> (int)$a->lft);
+
         foreach ($nodes as $node) {
             if (!Craft::$app->getElements()->deleteElement($node, true)) {
                 throw new RuntimeException('Could not replace menu: an existing node could not be deleted.');

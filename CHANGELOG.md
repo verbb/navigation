@@ -5,6 +5,7 @@
 ### Changed
 - Previews now only show a Dynamic node’s unpublished items to a signed-in user who can view them. Other people opening a preview link see the live items, as do previews on a front end where the user isn’t signed in, such as one on another domain. Queries using `includePendingProjections()` still include every item.
 - The `navigationContext` and `navigationMenuBreadcrumbs` GraphQL queries now return an error when the schema can’t query the site the request is made on.
+- Changed updating a menu from an import, discarding menu builder changes that added nodes, and saving a menu after deleting nodes that have children to delete nodes deepest first, so they no longer move the remaining nodes each time one is deleted. This makes them much faster on large menus.
 - Changed `craft.navigation.tree()` with `withLinkedElements` to load linked entries’ and categories’ parents and authors together, rather than running a database query for each linked element.
 - Changed `craft.navigation.tree()` to load relation field values for all nodes together, rather than running a database query for each node for every relation field, such as an Assets or Entries field, in the menu’s field layout.
 - Linked elements loaded lazily from node queries now load authors and eager-loaded relation fields for their whole batch at once, instead of running a separate query per element.
@@ -25,6 +26,7 @@
 - Fixed menu exports leaving out Matrix entries that are disabled, scheduled or expired, which lost them when the menu was restored. They’re now imported as disabled entries. Menus need exporting again to include them.
 - Fixed Navigate migrations copying another site’s menu tree instead of the primary site’s when the primary site isn’t the first one created.
 - Fixed `nodeUri` removing the site’s URL from the middle of a custom URL, such as a share or calendar link with a page’s address in its query string.
+- Fixed updating a menu from an import, or discarding or deleting nodes added in the menu builder, failing with “Exceeded maximum allowed nodes for this level.” when a level of the menu was at its node limit.
 - Fixed `eagerly()` on node fields running a query for each node when the menu was read from the navigation cache.
 
 ## 4.3.0 - 2026-12-02
