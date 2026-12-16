@@ -44,7 +44,7 @@ For example, if your menu handle is `header`, these arguments to `elements_creat
 }
 ```
 
-Element links use `linkedElementId` instead of `url`. Set `parentId` to nest a new node beneath an existing node in the same menu. To change an existing node’s parent, use `navigation_nodes_move`. New nodes default to the primary site; pass `siteId` explicitly when working in another site. Discover custom fields with `elements_field_schema`, then pass their values in the separate `fields` argument to create or update a node.
+Element links use `linkedElementId` instead of `url`. When the element is on a different site to the node, such as an entry that only exists on another site, also pass that site’s ID as `linkedElementSiteId`, just as you’d switch sites in the control panel’s element picker. Nodes returned by the MCP tools include `linkedElementSiteId` too. Site links use `linkedSiteId` for the site they link to. Set `parentId` to nest a new node beneath an existing node in the same menu. To change an existing node’s parent, use `navigation_nodes_move`. New nodes default to the primary site; pass `siteId` explicitly when working in another site. Discover custom fields with `elements_field_schema`, then pass their values in the separate `fields` argument to create or update a node.
 
 Navigation nodes are saved directly. Creating unpublished drafts and duplicating nodes through Craft’s generic MCP tools are not supported.
 

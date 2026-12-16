@@ -28,6 +28,7 @@
 - Fixed `nodeUri` removing the site’s URL from the middle of a custom URL, such as a share or calendar link with a page’s address in its query string.
 - Fixed updating a menu from an import, or discarding or deleting nodes added in the menu builder, failing with “Exceeded maximum allowed nodes for this level.” when a level of the menu was at its node limit.
 - Fixed `eagerly()` on node fields running a query for each node when the menu was read from the navigation cache.
+- Fixed MCP clients being unable to create nodes that link to an element on another site, or set the site a Site node links to. Nodes now accept `linkedElementSiteId` and `linkedSiteId`, and a linked element that can’t be found is reported as not found rather than as an authorization error. ([#492](https://github.com/verbb/navigation/issues/492))
 
 ## 4.3.0 - 2026-12-02
 

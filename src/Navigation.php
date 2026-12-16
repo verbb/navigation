@@ -50,6 +50,8 @@ use craft\enums\CmsEdition;
 use craft\fieldlayoutelements\TitleField;
 use craft\helpers\UrlHelper;
 use craft\mcp\elements\ElementAdapterRegistry;
+use craft\mcp\events\ElementSerializing;
+use craft\mcp\serializers\ElementSerializer;
 use craft\models\FieldLayout;
 use craft\services\Categories;
 use craft\services\Elements;
@@ -386,6 +388,15 @@ class Navigation extends Plugin
 
             Event::on(Mcp::class, Mcp::EVENT_REGISTER_CAPABILITY_TYPES, function(RegisterComponentTypesEvent $event) {
                 $event->types[] = NodeMcpTools::class;
+            });
+
+            // The linked element's site is a node setting rather than an attribute, so add it for clients copying nodes.
+            Event::on(ElementSerializer::class, ElementSerializer::EVENT_SERIALIZING, function(ElementSerializing $event) {
+                if ($event->element instanceof Node) {
+                    $event->serializedData['linkedElementSiteId'] = $event->element->isElement() && $event->element->elementId
+                        ? $event->element->getElementSiteId()
+                        : null;
+                }
             });
         }
     }
