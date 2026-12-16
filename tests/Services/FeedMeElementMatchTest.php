@@ -9,8 +9,7 @@ use verbb\navigation\integrations\NodeFeedMeElement;
 use verbb\navigation\nodetypes\Category as CategoryNodeType;
 use verbb\navigation\nodetypes\Entry as EntryNodeType;
 
-// Feed Me isn't part of the test app's dependencies. Install `craftcms/feed-me` into the
-// generated app to run these; they don't need the Feed Me plugin to be installed in Craft.
+// Feed Me is a dev dependency, so its classes load here without the plugin installed in Craft.
 function feedMeElementMatch(array $menuIds, array $fieldMapping, array $feedData): ?int
 {
     $service = new NodeFeedMeElement();
@@ -35,12 +34,6 @@ function feedMeElementMapping(string $match, ?string $type): array
 
     return $mapping;
 }
-
-beforeEach(function() {
-    if (!class_exists(FeedModel::class)) {
-        $this->markTestSkipped('Feed Me is not installed in the test app.');
-    }
-});
 
 it('matches only elements of the node type’s element class', function(string $match) {
     $menu = F::menu();
@@ -72,10 +65,10 @@ it('never matches a draft or revision of another element', function() {
     // The old entry's revision keeps the slug after it's renamed, and a new entry then takes it.
     $old->slug = "moved-{$suffix}";
     expect(Craft::$app->getElements()->saveElement($old))->toBeTrue();
-    Craft::$app->getRevisions()->createRevision($old);
+    Craft::$app->getRevisions()->createRevision($old, force: true);
     $old->slug = "renamed-{$suffix}";
     expect(Craft::$app->getElements()->saveElement($old))->toBeTrue();
-    Craft::$app->getRevisions()->createRevision($old);
+    Craft::$app->getRevisions()->createRevision($old, force: true);
     $new = F::entries(1, $section)[0];
     $new->slug = "moved-{$suffix}";
     expect(Craft::$app->getElements()->saveElement($new))->toBeTrue();
