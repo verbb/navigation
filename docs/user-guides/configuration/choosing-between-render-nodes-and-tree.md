@@ -45,7 +45,7 @@ Full control in Twig with element objects and query parameters.
     {% for node in nodes %}
         <li class="{{ node.getActive() ? 'is-active' : '' }}">
             <a href="{{ node.url }}">{{ node.title }}</a>
-            {% if node.children %}
+            {% if node.children|length %}
                 <ul>
                     {% for child in node.children %}
                         <li><a href="{{ child.url }}">{{ child.title }}</a></li>

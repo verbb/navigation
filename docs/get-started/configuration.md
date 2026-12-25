@@ -73,7 +73,13 @@ Controls plugin-managed tree caching for front-end navigation reads. Use `off`, 
 
 **Type:** `string` · **Default:** `NavigationCache::PROFILE_STANDARD`
 
-Controls how much data is stored in the cache. Use `lite`, `standard` (default), or `full`.
+Controls how much data is stored in the cache.
+
+| Value | What’s Stored |
+| --- | --- |
+| `lite` | Each node’s own data, without its custom field values. Templates that read node custom fields get empty values when the menu comes from the cache. |
+| `standard` (default) | The same data, with custom field values. |
+| `full` | Everything in `standard`, plus a copy of each linked element’s data. |
 :::
 
 

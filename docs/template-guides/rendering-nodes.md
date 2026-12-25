@@ -17,6 +17,18 @@ The quickest option — Navigation outputs a nested `<ul>` with active classes a
 }) }}
 ```
 
+To add other HTML attributes, pass `ulAttributes`, `liAttributes` or `aAttributes`. Navigation adds them to every list, list item or link:
+
+```twig
+{{ craft.navigation.render('mainMenu', {
+    ulClass: 'nav-items',
+    liAttributes: { 'data-nav-item': true },
+    aAttributes: { 'data-track': 'main-menu' },
+}) }}
+```
+
+Use the class options for classes, because a `class` in one of these is ignored. Navigation also sets each link’s `href`, `target` and `rel` itself.
+
 `render()` outputs a nested list from stored nodes and any children projected by Dynamic nodes. Parent/child relationships are wired in memory on front-end requests, and projected children are included by default, so no additional loading flags are needed for typical use.
 
 ## `craft.navigation.nodes()`
@@ -86,7 +98,7 @@ If you prefer macros, fetch only top-level nodes and recurse manually. Each call
     <li>
         {{ node.link }}
 
-        {% if node.children %}
+        {% if node.children|length %}
             <ul>
                 {% for subnode in node.children %}
                     {{ macros.navigationNodes(subnode) }}

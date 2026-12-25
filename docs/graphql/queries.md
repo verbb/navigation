@@ -328,6 +328,10 @@ Returns the [NavigationContext](/graphql/interfaces-types#the-navigationcontext-
       },
       "siblings": [
         {
+          "title": "Our Team",
+          "url": "https://example.com/about/team"
+        },
+        {
           "title": "Careers",
           "url": "https://example.com/about/careers"
         }

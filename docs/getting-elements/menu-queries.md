@@ -330,7 +330,7 @@ Determines the order that the menus should be returned in. Menus are returned ne
 ```
 
 ```php PHP
-// Fetch menus in alphabetical order
+// Fetch menus by their sort order
 $menus = \verbb\navigation\elements\Menu::find()
     ->orderBy('navigation_menus.sortOrder asc')
     ->all();

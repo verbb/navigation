@@ -8,7 +8,7 @@ Start with the working menu, shared layout, stylesheet, and Escape script from [
 
 Go to **Settings → Fields** and create an Assets field named **Promo Image** with handle `promoImage`, limited to one image from a volume you use for website images. Create two Plain Text fields: **Promo Heading** (`promoHeading`) and **Promo URL** (`promoUrl`). The URL will be a destination such as `/shop/sale`.
 
-Edit **Main Menu** in **Navigation → Menus**. On **Menu Fields**, add these three fields to the layout, then save the menu settings. Open the builder’s **Menu Content** tab for the site you are editing. Choose an image, set the heading to **Shop the Sale**, set the URL to `/shop/sale`, and save.
+Edit **Main Menu** in **Navigation → Menus**. On **Menu Fields**, add these three fields to the layout, then save the menu settings. Open the menu builder, switch to the site you are editing and click **Menu content**. Choose an image, set the heading to **Shop the Sale**, set the URL to `/shop/sale`, and save.
 
 These values belong to the whole menu. They are suitable for a shared promotion; use node fields instead when every dropdown needs different content.
 

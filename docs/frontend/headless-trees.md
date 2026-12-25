@@ -21,7 +21,7 @@ Each node array includes keys such as:
 
 | Key | Description |
 | --- | --- |
-| `title`, `url`, `nodeUri` | Link data |
+| `title`, `url` | Link data |
 | `current`, `active`, `hasActiveChild` | Active flags (resolved for the current request) |
 | `target` | Link target |
 | `children` | Nested arrays |
@@ -37,7 +37,6 @@ A small `mainMenu` on `/products/widget` might serialise like this:
     "id": 101,
     "title": "Products",
     "url": "https://example.com/products",
-    "nodeUri": "products",
     "level": 1,
     "active": true,
     "current": false,
@@ -49,7 +48,6 @@ A small `mainMenu` on `/products/widget` might serialise like this:
         "id": 102,
         "title": "Widget",
         "url": "https://example.com/products/widget",
-        "nodeUri": "products/widget",
         "level": 2,
         "active": true,
         "current": true,
@@ -63,7 +61,6 @@ A small `mainMenu` on `/products/widget` might serialise like this:
     "id": 103,
     "title": "About",
     "url": "https://example.com/about",
-    "nodeUri": "about",
     "level": 1,
     "active": false,
     "current": false,

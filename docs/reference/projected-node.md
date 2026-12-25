@@ -144,6 +144,30 @@ Returns the item's URL when one is available. Otherwise, it tries to build a sit
 :::
 
 ::: reference
+### `getTag()`
+
+**Returns:** `string`
+
+Returns `a` when the item has a destination and `span` when it doesn’t. Use it to choose the HTML tag when you write the markup yourself.
+:::
+
+::: reference
+### `getLinkAttributes()`
+
+**Returns:** `Twig\Markup`
+
+**Arguments:** `extraAttributes` (`array|null`, default `null`), extra HTML attributes to include
+
+Returns the item’s `href` and any attributes you pass, ready to add to a tag. Without a destination, `href` is left out.
+
+```twig
+<{{ child.getTag() }} {{ child.getLinkAttributes({ class: 'menu-link' }) }}>
+    {{ child.title }}
+</{{ child.getTag() }}>
+```
+:::
+
+::: reference
 ### `getLink()`
 
 **Returns:** `Twig\Markup|null`

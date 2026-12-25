@@ -4,7 +4,7 @@ Use this page when upgrading Navigation 3 to Navigation 4. The database migratio
 
 ## Breaking Changes
 
-Review custom SQL, node-type filters, and templates that depend on active-node or nullable child-state results. These require changes even when the original method call still executes.
+Review custom SQL, node-type filters, event handlers, links to other plugins’ elements, and templates that depend on active-node or nullable child-state results. These require changes even when the original method call still executes.
 
 ### Custom URL References
 
@@ -45,6 +45,51 @@ If you compare `node.type` (or filter node queries by type), update any referenc
 Other built-in types use the same namespace (e.g. `Custom`, `Passive`, `Site`, `GroupColumn`, `Dynamic`).
 
 Menu **Permissions** settings use the same node type classes as keys (not Craft element FQCNs or v3 `*Type` names). The migration rewrites stored keys automatically.
+
+### Nodes That Link to Other Element Types
+
+Navigation 3 let editors link to any element type with URLs, including elements from other plugins. Navigation 4 includes node types for entries, categories, assets and Commerce products only. Until you register a node type for another element type, editors can’t add links to it, and existing nodes that link to it are output without a URL.
+
+Create a class for each of these element types in a module or plugin. This one is for an `Event` element:
+
+```php
+<?php
+namespace modules\sitemodule\nodetypes;
+
+use modules\sitemodule\elements\Event;
+use verbb\navigation\base\ElementNodeType;
+
+class EventNode extends ElementNodeType
+{
+    public static function displayName(): string
+    {
+        return 'Events';
+    }
+
+    public static function getElementType(): string
+    {
+        return Event::class;
+    }
+}
+```
+
+Register it with the `registerNodeTypes` event, as described in [Custom Node Types](/developers/custom-node-types#register-the-node-type). Existing nodes still have the element’s class as their type, so change it to your node type in a content migration:
+
+```php
+$this->update('{{%navigation_nodes}}', ['type' => EventNode::class], ['type' => Event::class]);
+```
+
+This also replaces `verbb\navigation\services\Elements::EVENT_REGISTER_NAVIGATION_ELEMENT`. Handlers for that event no longer add element types to the builder.
+
+### Menu Event Handlers
+
+Event handlers registered on `verbb\navigation\services\Navs` don’t run in Navigation 4, and they don’t log a deprecation notice. Register them on `verbb\navigation\services\Menus` with the new constant names instead:
+
+| Navigation 3 | Navigation 4 |
+| --- | --- |
+| `verbb\navigation\services\Navs::EVENT_*_NAV` | `verbb\navigation\services\Menus::EVENT_*_MENU` |
+
+For example, `Event::on(Navs::class, Navs::EVENT_AFTER_SAVE_NAV, …)` becomes `Event::on(Menus::class, Menus::EVENT_AFTER_SAVE_MENU, …)`.
 
 ### Active Node Resolution
 
@@ -142,7 +187,6 @@ Deprecated method names (`getNavByHandle()`, `.navHandle()`, etc.) still work; u
 | `verbb\navigation\models\Nav` | `verbb\navigation\models\MenuSettings` |
 | `verbb\navigation\services\Navs` | `verbb\navigation\services\Menus` |
 | `verbb\navigation\events\NavEvent` | `verbb\navigation\events\MenuEvent` |
-| `verbb\navigation\services\Navs::EVENT_*_NAV` | `verbb\navigation\services\Menus::EVENT_*_MENU` |
 | `verbb\navigation\events\NavEvent::$nav` | `verbb\navigation\events\MenuEvent::$menu` |
 
 ### GraphQL

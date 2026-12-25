@@ -246,7 +246,7 @@ Nodes a Dynamic node generates when the menu is read use this type. It implement
 
 | Field | Returns |
 | --- | --- |
-| `id`, `uid` | A generated identifier, unique within the menu. |
+| `id`, `uid` | A generated identifier based on the element the node lists, such as `projected:123`. Two Dynamic nodes that list the same element return the same value for it. |
 | `title`, `url`, `nodeUri` | The title and URL of the element the node lists. |
 | `siteId`, `siteHandle`, `language`, `uri` | Values for the site the menu was read for. |
 | `level`, `lft`, `rgt` | The node’s position in the menu, beneath its Dynamic node. |

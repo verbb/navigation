@@ -256,7 +256,7 @@ This can be combined with [descendantDist](#descendantdist) if you want to limit
 
 Narrows the query results to nodes linked to the element with the given ID, such as every node that links to a particular entry. It's useful for finding where an entry appears in your menus.
 
-With `.all()`, the nodes' `children` are empty, because a filtered query builds its hierarchy from the nodes it returns. To read a node's children, fetch one node from its menu, such as `craft.navigation.nodes('mainMenu').elementId(entry.id).one()`, which loads the menu's hierarchy for that node.
+When the query also names a menu, `.all()` returns nodes with empty `children`, because Navigation builds a menu's hierarchy from the nodes the query returns. To read a node's children, leave the menu out as the examples below do, or fetch one node from its menu, such as `craft.navigation.nodes('mainMenu').elementId(entry.id).one()`, which loads the menu's hierarchy for that node.
 
 | Value | Fetches nodes… |
 | --- | --- |
@@ -930,7 +930,7 @@ $node = \verbb\navigation\elements\Node::find()
 
 Batch-loads linked Craft elements before the query returns. Without this flag, the first access to a linked node's `url` or `element` loads the pending linked elements from the query result together. Both approaches preserve Craft URL events and custom node types.
 
-The plugin tree cache isn't used for a query with this parameter.
+The query can still use the plugin tree cache. The linked elements aren't stored with it, so they load fresh each time.
 
 ::: code
 ```twig Twig
