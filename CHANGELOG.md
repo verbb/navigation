@@ -5,6 +5,7 @@
 ### Fixed
 - Fixed the GraphQL `typeLabel` field returning the plural name of a linked node’s type, such as “Entries”, instead of the name shown in the menu builder, such as “Entry”.
 - Fixed the menu builder ignoring a custom element node type’s own name or `getTypeLabel()`.
+- Fixed Dynamic nodes that list a Commerce product type not being deleted when the product type is deleted.
 
 ## 4.3.1 - 2026-12-19
 

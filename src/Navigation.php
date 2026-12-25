@@ -459,24 +459,33 @@ class Navigation extends Plugin
             return;
         }
 
-        Craft::$app->getProjectConfig()->onRemove('commerce.productTypes.{uid}', function(ConfigEvent $event): void {
-            $uid = $event->tokenMatches[0] ?? null;
+        $projectConfig = Craft::$app->getProjectConfig();
+        $productTypeIds = [];
 
-            if (!$uid) {
+        // Commerce's own handler runs before ours and deletes the product type, so get its ID before either runs.
+        $projectConfig->on(ProjectConfig::EVENT_REMOVE_ITEM, function(ConfigEvent $event) use (&$productTypeIds): void {
+            if (!preg_match('/^commerce\.productTypes\.(' . ProjectConfig::UID_PATTERN . ')$/', $event->path, $matches)) {
                 return;
             }
 
-            $productType = CommercePlugin::getInstance()->getProductTypes()->getProductTypeByUid($uid);
-
-            if (!$productType && is_array($event->oldValue) && !empty($event->oldValue['id'])) {
-                $this->getNodes()->onDeleteProductType((int)$event->oldValue['id']);
-
-                return;
-            }
+            $productType = CommercePlugin::getInstance()->getProductTypes()->getProductTypeByUid($matches[1]);
 
             if ($productType) {
-                $this->getNodes()->onDeleteProductType((int)$productType->id);
+                $productTypeIds[$matches[1]] = (int)$productType->id;
             }
+        }, null, false);
+
+        $projectConfig->onRemove('commerce.productTypes.{uid}', function(ConfigEvent $event) use (&$productTypeIds): void {
+            $uid = $event->tokenMatches[0] ?? null;
+
+            if (!$uid || !isset($productTypeIds[$uid])) {
+                return;
+            }
+
+            $productTypeId = $productTypeIds[$uid];
+            unset($productTypeIds[$uid]);
+
+            $this->getNodes()->onDeleteProductType($productTypeId);
         });
     }
 }
