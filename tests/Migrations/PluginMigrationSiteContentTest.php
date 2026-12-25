@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Tests\Support\Fixtures\NavigationFixtureFactory;
 use Tests\Support\Fixtures\PluginMigrationFixture as Source;
 use verbb\navigation\Navigation;
 use verbb\navigation\elements\Node;
@@ -245,5 +246,36 @@ it('keeps the available Navigate tree when the primary site has no rows', functi
 
         $menu = Navigation::$plugin->getMenus()->getMenuByHandle($f['handle']);
         expect(Node::find()->menuId($menu->id)->siteId($f['secondary']->id)->one()->title)->toBe($f['secondary']->handle);
+    });
+});
+
+it('copies a Navkit menu’s node field layout so its field values have somewhere to go', function() {
+    Source::with('navkit', function($f) {
+        $fieldMenu = NavigationFixtureFactory::menu();
+        $field = NavigationFixtureFactory::addPlainTextFieldToMenu($fieldMenu);
+        $layout = craft\models\FieldLayout::createFromConfig($fieldMenu->getFieldLayout()->getConfig());
+        $layout->type = craft\elements\Entry::class;
+        $layout->resetUids();
+
+        // Stands in for the layout elements Navkit provides for its own nodes.
+        $tab = $layout->getTabs()[0];
+        $tab->setElements([...$tab->getElements(), new verbb\navigation\fieldlayoutelements\ClassesField()]);
+        expect(Craft::$app->getFields()->saveLayout($layout))->toBeTrue();
+
+        Craft::$app->getDb()->createCommand()->update('{{%navkit_menus}}', ['fieldLayoutId' => $layout->id], ['handle' => $f['handle']])->execute();
+
+        $result = Navigation::$plugin->createMigrator(MigrateFromNavkit::class, ['handle' => $f['handle']])->run();
+        expect($result->ok)->toBeTrue(json_encode($result->lines));
+
+        $menu = Navigation::$plugin->getMenus()->getMenuByHandle($f['handle']);
+        $migrated = $menu->getFieldLayout();
+        $node = Node::find()->menuId($menu->id)->siteId($f['primary']->id)->status(null)->one();
+        $node->setFieldValue($field->handle, 'Badge');
+
+        expect($migrated->id)->not->toBe($layout->id)
+            ->and(array_map(fn($customField) => $customField->uid, $migrated->getCustomFields()))->toBe([$field->uid])
+            ->and($migrated->isFieldIncluded('classes'))->toBeFalse()
+            ->and(Craft::$app->getElements()->saveElement($node))->toBeTrue()
+            ->and(Node::find()->id($node->id)->siteId($f['primary']->id)->status(null)->one()->getFieldValue($field->handle))->toBe('Badge');
     });
 });

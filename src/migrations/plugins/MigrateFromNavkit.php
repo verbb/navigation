@@ -109,6 +109,24 @@ class MigrateFromNavkit extends BasePluginMigrator
             'siteSettings' => $this->_exportNavkitSiteSettings($settings['siteSettings'] ?? []),
         ];
 
+        $layout = !empty($menu['fieldLayoutId'])
+            ? Craft::$app->getFields()->getLayoutById((int)$menu['fieldLayoutId'])
+            : null;
+
+        if ($layout && ($layoutConfig = $layout->getConfig())) {
+            foreach ($layoutConfig['tabs'] as &$tab) {
+                // Navkit's own layout elements only work with its nodes, so keep the custom fields and Craft's elements.
+                $tab['elements'] = array_values(array_filter(
+                    $tab['elements'],
+                    static fn(array $element): bool => str_starts_with($element['type'], 'craft\\'),
+                ));
+            }
+
+            unset($tab);
+
+            $menuData['nodeFieldLayout'] = $layoutConfig;
+        }
+
         $nodes = $this->_buildNodeTree((int)$menu['id'], (int)$menu['structureId'], $menuData);
 
         return PluginMigrationHelper::baseExportPayload($menuData, $nodes);
