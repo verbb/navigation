@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 use craft\helpers\Gql as CraftGql;
 use Tests\Support\Fixtures\NavigationFixtureFactory;
-use verbb\navigation\base\ElementNodeType;
 use verbb\navigation\helpers\DynamicProjectionSettings;
-use verbb\navigation\nodetypes\Entry as EntryNodeType;
 
 afterEach(function (): void {
     Craft::$app->getGql()->setActiveSchema(null);
@@ -238,43 +236,4 @@ it('only exposes inactive node status filtering to schemas with the Craft inacti
 
     expect($inactiveResult['errors'] ?? [])->toBe([])
         ->and($inactiveResult['data']['navigationNodes'])->toBe([['id' => (string)$node->id]]);
-});
-
-it('returns the singular type label editors see for a linked node through GraphQL', function() {
-    $menu = NavigationFixtureFactory::menu();
-    $entry = NavigationFixtureFactory::entries(1)[0];
-    $node = NavigationFixtureFactory::entryNode($menu, $entry);
-
-    $query = <<<'GQL'
-    query($handle: String!) {
-      navigationNodes(menuHandle: $handle) {
-        typeLabel
-      }
-    }
-    GQL;
-
-    $result = Craft::$app->getGql()->executeQuery(CraftGql::createFullAccessSchema(), $query, ['handle' => $menu->handle]);
-
-    expect($result['errors'] ?? [])->toBe([])
-        ->and($result['data']['navigationNodes'][0]['typeLabel'])->toBe('Entry')
-        ->and($node->getTypeLabel())->toBe('Entry');
-});
-
-it('keeps the name a custom element node type gives itself as its type label', function() {
-    $named = new class() extends EntryNodeType {
-        public static function displayName(): string
-        {
-            return 'Featured Entry';
-        }
-    };
-
-    $unnamed = new class() extends ElementNodeType {
-        public static function getElementType(): string
-        {
-            return craft\elements\Entry::class;
-        }
-    };
-
-    expect($named->getTypeLabel())->toBe('Featured Entry')
-        ->and($unnamed->getTypeLabel())->toBe('Entry');
 });

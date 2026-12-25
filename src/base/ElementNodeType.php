@@ -106,19 +106,6 @@ abstract class ElementNodeType extends NodeType
         return static::displayName();
     }
 
-    public function getTypeLabel(): string
-    {
-        $elementType = static::getElementType();
-        $displayName = static::displayName();
-
-        // The built-in types are named after many elements, such as “Entries”, but a node links to one.
-        if (in_array($displayName, [Craft::t('site', $elementType::pluralDisplayName()), parent::displayName()], true)) {
-            return Craft::t('site', $elementType::displayName());
-        }
-
-        return $displayName;
-    }
-
     public function beforeSaveNode(bool $isNew): bool
     {
         // Craft autosaves intermediate type changes before the new picker has a selection.

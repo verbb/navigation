@@ -215,7 +215,7 @@ Returns the title Navigation gives the node when it’s saved without one. The d
 
 **Returns:** `string`
 
-Returns the label shown for the node’s type in the menu builder and in GraphQL’s `typeLabel` field. The default is the type’s `displayName()`. When a type that extends `ElementNodeType` is named after its element type’s plural name, such as “Entries”, the default is the singular name, such as “Entry”.
+Returns the label shown for the node’s type in the menu builder and in GraphQL’s `typeLabel` field. The default is the type’s `displayName()`. For types that extend `ElementNodeType`, the menu builder shows the element type’s singular name instead.
 :::
 
 ::: reference

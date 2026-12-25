@@ -135,7 +135,7 @@ The PHP class of this node’s type, such as `verbb\navigation\nodetypes\Entry` 
 
 **Type:** `String`
 
-The name of this node’s type as editors see it, such as “Entry” or “Custom URL”.
+The name of this node’s type, such as “Entries” or “Custom URL”. For a node linked to an element, this is the plural name of the element type, while the menu builder shows the singular name.
 :::
 
 ::: reference
@@ -181,7 +181,7 @@ This query requests the common fields for a two-level menu.
         "id": "102",
         "title": "About",
         "url": "https://example.com/about",
-        "typeLabel": "Entry",
+        "typeLabel": "Entries",
         "newWindow": "",
         "children": [
           {

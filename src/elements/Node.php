@@ -1140,6 +1140,10 @@ class Node extends Element
         try {
             $nodeType = $this->nodeType();
 
+            if ($nodeType instanceof ElementNodeType) {
+                return Craft::t('site', $nodeType::getElementType()::displayName());
+            }
+
             if ($nodeType) {
                 return $nodeType->getTypeLabel();
             }
