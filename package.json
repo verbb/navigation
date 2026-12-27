@@ -26,30 +26,30 @@
         "screenshots": "npm --prefix screenshots run screenshots --"
     },
     "dependencies": {
-        "@headless-tree/core": "^1.7.0",
-        "@headless-tree/react": "^1.7.0",
-        "@verbb/plugin-kit-forms": "^2.6.1",
-        "@verbb/plugin-kit-icons": "^2.6.1",
-        "@verbb/plugin-kit-react": "^2.6.1",
-        "@verbb/plugin-kit-web": "^2.6.1",
+        "@headless-tree/core": "^1.8.1",
+        "@headless-tree/react": "^1.8.1",
+        "@verbb/plugin-kit-forms": "^2.6.2",
+        "@verbb/plugin-kit-icons": "^2.6.2",
+        "@verbb/plugin-kit-react": "^2.6.2",
+        "@verbb/plugin-kit-web": "^2.6.2",
         "clsx": "^2.1.1",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
-        "tailwind-merge": "^3.7.0",
-        "zustand": "^5.0.15"
+        "tailwind-merge": "^3.7.3",
+        "zustand": "^5.1.1"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.3.5",
-        "@types/react": "^19.3.0",
+        "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
-        "@vitejs/plugin-react": "^6.1.1",
+        "@vitejs/plugin-react": "^6.4.0",
         "concurrently": "^9.2.5",
         "esbuild": "^0.28.2",
         "playwright": "^1.66.1",
         "tailwindcss": "^4.3.5",
-        "tsx": "^4.23.1",
+        "tsx": "^4.23.16",
         "typescript": "^6.0.3",
-        "vite": "^8.3.8",
+        "vite": "^8.4.6",
         "vite-plugin-tailwind-shadowdom": "^1.1.1"
     }
 }

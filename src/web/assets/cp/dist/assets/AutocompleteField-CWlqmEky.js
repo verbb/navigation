@@ -1,0 +1,376 @@
+import{c,d as e,l as t,o,s,t as O,u as P}from"./Field-B62D2BwS.js";import{B,G,Q,U as u,V as d,W,Y as b,a,g,i,m,p,q,v,z}from"./pk-state-panel-cNYYtD_p-BJI04pci.js";import{t as S}from"./pk-form-associated-element-CpWexmkG-BEkEDv_R.js";import{t as C}from"./mirror-validator-BkZlEv1Z-B4brmPPF.js";import{t as w}from"./pk-clear-DHxP_2cm-_zCrE8p6.js";import{D,E,T,_,a as k,b as ee,c as te,d as ne,f,i as j,m as M,p as N,r,s as F,u as I,v as L}from"./pk-select-BgUoyoV9-CeMpdvGh.js";import{a as R,i as x,n,r as V,t as H}from"./option-filter-DNpqxfAw-DbCtj5VF.js";import{t as U}from"./Select-BU5ITwoY.js";import{t as A}from"./useEngineField-xeS39eN0.js";var h=e(),K=Q(P(),1),y=[I,b`
+    ${p}
+    @layer pk-component {
+        :host {
+            display: block;
+            position: relative;
+            width: 100%;
+            color: var(--pk-color-gray-700);
+            font-family: var(--pk-font-family);
+            font-size: var(--pk-font-size-base);
+            line-height: var(--pk-line-height);
+            /* Match pk-input control tokens — not Combobox slate fill. */
+            --pk-autocomplete-padding-block: 6px;
+            --pk-autocomplete-padding-inline: 8px;
+            --pk-autocomplete-control-gap: 6px;
+            --pk-autocomplete-decoration-size: 0.75rem;
+            --pk-autocomplete-font-size: var(--pk-font-size-base);
+            --pk-select-item-min-height: 0;
+            --pk-select-item-padding-block: 6px;
+            --pk-select-item-padding-inline: 10px;
+            --pk-select-item-padding-inline-end: 2rem;
+            --pk-select-item-font-size: 14px;
+            --pk-select-item-line-height: 1.4;
+            --pk-select-item-indicator-size: 0.75rem;
+            --pk-select-item-indicator-inset: 0.5rem;
+            --pk-select-group-label-font-size: 12px;
+        }
+
+        /* width="full" is the documented stretch opt-in; host already fills by default. */
+        :host([width='full']) {
+            display: block;
+            width: 100%;
+        }
+
+        .control {
+            display: flex;
+            align-items: center;
+            gap: var(--pk-autocomplete-control-gap);
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            margin: 0;
+            padding-block: var(--pk-autocomplete-padding-block);
+            padding-inline: var(--pk-autocomplete-padding-inline);
+            border: var(--pk-input-border);
+            border-radius: var(--pk-input-border-radius, var(--pk-radius-sm));
+            background: var(--pk-input-bg);
+            background-clip: padding-box;
+            color: var(--pk-color-gray-700);
+            font: inherit;
+            font-size: var(--pk-autocomplete-font-size);
+            line-height: var(--pk-input-control-line-height, 1.25rem);
+            white-space: nowrap;
+            cursor: text;
+            outline: none;
+            box-sizing: border-box;
+            transition: border-color 0.12s ease, box-shadow 0.12s ease;
+        }
+
+        /*
+         * Craft text focus: resting border stays; ring is box-shadow only
+         * (--pk-input-focus-shadow already includes the 1px edge). Same when the
+         * suggestion panel is open — still a text field, not a select trigger.
+         */
+        :host(:not([invalid]):not(:state(user-invalid))) .control:focus-within,
+        :host(:not([invalid]):not(:state(user-invalid))[data-state='focus-visible']) .control,
+        :host(:not([invalid]):not(:state(user-invalid))) .control[data-popup-open] {
+            box-shadow: var(--pk-input-focus-shadow);
+        }
+
+        .control.is-disabled {
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .control-start,
+        .control-end {
+            display: inline-flex;
+            align-items: center;
+            flex-shrink: 0;
+            line-height: 0;
+            color: var(--pk-color-gray-400);
+        }
+
+        slot[name='start']::slotted(svg),
+        slot[name='end']::slotted(svg) {
+            width: var(--pk-autocomplete-decoration-size);
+            height: var(--pk-autocomplete-decoration-size);
+        }
+
+        .autocomplete-input {
+            --_focus-outline-offset: 1px;
+            flex: 1 1 auto;
+            width: 100%;
+            min-width: 0;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            line-height: var(--pk-input-control-line-height, 1.25rem);
+            outline: none;
+        }
+
+        .autocomplete-input::placeholder {
+            color: var(--pk-input-placeholder-color, var(--pk-color-gray-400));
+        }
+
+        /* Clear: flex trailing action — same contract as pk-input / Combobox clear. */
+        .clear-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            align-self: stretch;
+            box-sizing: border-box;
+            width: calc(var(--pk-autocomplete-decoration-size) + var(--pk-autocomplete-padding-inline));
+            height: auto;
+            min-height: var(--pk-autocomplete-decoration-size);
+            margin-block: calc(-1 * var(--pk-autocomplete-padding-block));
+            /* Match pk-copy-button[slot=end]: pull into padding but leave a 4px glyph inset. */
+            margin-inline-end: calc(-1 * var(--pk-autocomplete-padding-inline) + 4px);
+            margin-inline-start: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            color: var(--pk-color-gray-600);
+            cursor: pointer;
+            outline: none;
+        }
+
+        .clear-button:disabled {
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .clear-button-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 0;
+            pointer-events: none;
+        }
+
+        .clear-button-icon svg {
+            display: block;
+            width: 0.75rem;
+            height: 0.75rem;
+        }
+
+        .value-input {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        .panel ::slotted(pk-separator) {
+            margin: 4px 0;
+        }
+
+        .panel {
+            width: max-content;
+            min-width: var(--pk-autocomplete-anchor-width, 8rem);
+            padding: 0;
+            border: 0;
+            border-radius: var(--pk-radius-md);
+            background: var(--pk-color-white);
+            box-shadow: var(--pk-shadow-popup);
+            color: var(--pk-color-gray-700);
+            outline: none;
+        }
+
+        .panel-body {
+            max-height: 16rem;
+            overflow: auto;
+        }
+
+        .panel:not([data-open]):not(.closing) {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .panel[data-open]:not(.closing) {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .panel[hidden] {
+            display: none !important;
+        }
+
+        .empty,
+        .async-status {
+            display: flex;
+            align-items: center;
+            margin: 0;
+            min-height: var(--pk-select-item-min-height, var(--pk-input-height));
+            padding-block: var(--pk-select-item-padding-block);
+            padding-inline: var(--pk-select-item-padding-inline);
+            border: var(--pk-select-trigger-border-width, 1px) solid transparent;
+            box-sizing: border-box;
+            color: var(--pk-color-gray-500);
+            font-size: var(--pk-select-item-font-size);
+            line-height: var(--pk-select-item-line-height);
+        }
+
+        :host([invalid]) .control,
+        :host(:state(user-invalid)) .control {
+            border-color: var(--pk-color-rose-600);
+        }
+
+        :host([invalid]) .control:focus-within,
+        :host([invalid][data-state='focus-visible']) .control,
+        :host(:state(user-invalid)) .control:focus-within,
+        :host(:state(user-invalid)[data-state='focus-visible']) .control {
+            box-shadow: var(--pk-input-invalid-focus-shadow);
+        }
+
+        :host([size='xs']) {
+            --pk-autocomplete-padding-block: 4px;
+            --pk-autocomplete-padding-inline: 6px;
+            --pk-autocomplete-control-gap: 4px;
+            --pk-autocomplete-decoration-size: 0.625rem;
+            --pk-autocomplete-font-size: 11px;
+            --pk-select-item-padding-block: 4px;
+            --pk-select-item-padding-inline: 8px;
+            --pk-select-item-padding-inline-end: 1.75rem;
+            --pk-select-item-font-size: 11px;
+            --pk-select-group-label-font-size: 11px;
+        }
+
+        :host([size='xs']) .clear-button-icon svg {
+            width: 0.625rem;
+            height: 0.625rem;
+        }
+
+        :host([size='sm']) {
+            --pk-autocomplete-padding-block: 4px;
+            --pk-autocomplete-padding-inline: 8px;
+            --pk-autocomplete-control-gap: 4px;
+            --pk-autocomplete-decoration-size: 0.6875rem;
+            --pk-autocomplete-font-size: 12px;
+            --pk-select-item-padding-block: 6px;
+            --pk-select-item-padding-inline: 10px;
+            --pk-select-item-padding-inline-end: 1.75rem;
+            --pk-select-item-font-size: 12px;
+            --pk-select-group-label-font-size: 12px;
+        }
+
+        :host([size='sm']) .clear-button-icon svg {
+            width: 0.6875rem;
+            height: 0.6875rem;
+        }
+
+        :host([size='lg']) {
+            --pk-autocomplete-padding-block: 8px;
+            --pk-autocomplete-padding-inline: 12px;
+            --pk-autocomplete-control-gap: 8px;
+            --pk-autocomplete-decoration-size: 0.875rem;
+            --pk-autocomplete-font-size: var(--pk-font-size-base);
+            --pk-select-item-padding-block: 8px;
+            --pk-select-item-padding-inline: 12px;
+            --pk-select-item-font-size: 14px;
+            --pk-select-group-label-font-size: 14px;
+        }
+
+        :host([size='xl']) {
+            --pk-autocomplete-padding-block: 10px;
+            --pk-autocomplete-padding-inline: 16px;
+            --pk-autocomplete-control-gap: 8px;
+            --pk-autocomplete-decoration-size: 1rem;
+            --pk-autocomplete-font-size: 16px;
+            --pk-select-item-padding-block: 10px;
+            --pk-select-item-padding-inline: 14px;
+            --pk-select-item-padding-inline-end: 2.25rem;
+            --pk-select-item-font-size: 14px;
+            --pk-select-group-label-font-size: 16px;
+        }
+
+        :host([size='xl']) .clear-button-icon svg {
+            width: 0.875rem;
+            height: 0.875rem;
+        }
+    }
+`],J=v(g.xmark),Y=class extends S{constructor(...e){super(...e),this.assumeInteractionOn=[`blur`,`input`],this.open=!1,this.placement=`bottom-start`,this.sideOffset=6,this.clearable=!1,this.withClear=!1,this.autoHighlight=!1,this.invalid=!1,this.size=`default`,this.placeholder=``,this.emptyMessage=`No options found.`,this.value=``,this.defaultValue=``,this.label=``,this.instructions=``,this.ariaLabel=null,this.loopFocus=!0,this.filter=null,this.async=!1,this.loadingMessage=`Searching…`,this.startTypingMessage=`Start typing to search…`,this.fetchOptions=null,this.hasSlotController=new m(this,`start`,`end`),this.listboxId=s(`pk-autocomplete-listbox`),this.inputId=s(`pk-autocomplete-input`),this.options=[],this.highlightedIndex=-1,this.closing=!1,this.panelAnimated=!1,this.dismissRegistered=!1,this.panelEventTarget=null,this.asyncFetcher=null,this.asyncLoading=!1,this.asyncError=null,this.onDocumentPointerDown=e=>{te(e,{anchor:this.controlElement,panel:this.panelElement})||this.closePanel(`light-dismiss`)},this.onDocumentKeyDown=e=>{if(!this.open)return;if(e.key===`Escape`){if(!T(this))return;e.preventDefault(),e.stopPropagation(),this.closePanel(`escape`);return}if(!(r.has(e.key)||k(e)))return;let t=this.panelElement,P=e.composedPath();t&&P.includes(t)&&F(e,{anchor:this.controlElement,panel:t})&&(e.preventDefault(),e.stopPropagation(),this.onListboxKeyDown(e))},this.handleOptionSelect=e=>{let{value:t}=e.detail;this.commitValue(t,{close:!0})},this.handleOptionHighlight=e=>{if(!this.open)return;let t=this.getEnabledVisibleOptions().findIndex(t=>t.value===e.detail.value);t!==-1&&t!==this.highlightedIndex&&(this.highlightedIndex=t,this.syncHighlight())},this.handleControlMouseDown=e=>{if(this.disabled||e.composedPath().some(e=>e instanceof HTMLElement&&e.classList.contains(`clear-button`)))return;let t=e.target===this.controlInput;!this.open&&!this.closing?(t||e.preventDefault(),this.controlInput?.focus({preventScroll:!0}),this.openPanel()):t||(e.preventDefault(),this.controlInput?.focus({preventScroll:!0}))},this.handleListboxKeyDownEvent=e=>{this.onListboxKeyDown(e.detail.keyboardEvent)}}static{this.styles=y}static get validators(){return[...super.validators,C(),{observedAttributes:[`required`],checkValidity:e=>{let t={message:`Please fill out this field.`,isValid:!0,invalidKeys:[]};return!e.required||e.value.trim()||(t.isValid=!1,t.invalidKeys.push(`valueMissing`)),t}}]}get panelElement(){return this.popupElement?.getContentElement()??null}get panelBodyElement(){return this.panelElement?.querySelector(`.panel-body`)}get listScrollContainer(){return this.panelBodyElement??this.panelElement??this}connectedCallback(){this.instructions=this.getAttribute(`hint`)??this.instructions,this.refreshOptions(),super.connectedCallback(),this.syncHasValueAttribute(),this.addEventListener(`pk-listbox-keydown`,this.handleListboxKeyDownEvent),this.optionsObserver=new MutationObserver(()=>{this.handleOptionsMutation({render:!0})}),this.optionsObserver.observe(this,{childList:!0,subtree:!0})}disconnectedCallback(){this.unbindPanelEvents(),this.removeEventListener(`pk-listbox-keydown`,this.handleListboxKeyDownEvent),this.optionsObserver?.disconnect(),this.liveRegion?.destroy(),this.liveRegion=void 0,this.asyncFetcher?.cancel(),this.closePanel(`api`),super.disconnectedCallback()}firstUpdated(e){super.firstUpdated(e),!this.value&&this.defaultValue&&(this.value=this.defaultValue),this.applyOptionState()}updated(e){e.has(`value`)&&(this.syncHasValueAttribute(),this.applyOptionState()),V(this.controlInput,this.open?this.getActiveDescendant():null),super.updated(e)}get validationTarget(){return this.controlInput??this.controlElement}getAriaMirrorTarget(){return this.controlInput??this.controlElement??null}syncFormValue(){this.name?this.setFormValue(this.value):this.setFormValue(null)}syncHasValueAttribute(){this.toggleAttribute(`data-has-value`,!!this.value)}refreshOptions(){this.options=[...this.querySelectorAll(`pk-option`)]}handleOptionsMutation(e={}){this.refreshOptions(),this.applyOptionState(),e.render&&this.requestUpdate()}bindPanelEvents(){let e=this.panelElement;e&&this.panelEventTarget!==e&&(this.unbindPanelEvents(),this.panelEventTarget=e,e.addEventListener(`pk-option-select`,this.handleOptionSelect),e.addEventListener(`pk-option-highlight`,this.handleOptionHighlight),e.addEventListener(`pk-listbox-keydown`,this.handleListboxKeyDownEvent))}unbindPanelEvents(){this.panelEventTarget&&=(this.panelEventTarget.removeEventListener(`pk-option-select`,this.handleOptionSelect),this.panelEventTarget.removeEventListener(`pk-option-highlight`,this.handleOptionHighlight),this.panelEventTarget.removeEventListener(`pk-listbox-keydown`,this.handleListboxKeyDownEvent),null)}isOptionInHiddenGroup(e){return!!e.closest(`pk-option-group`)?.hidden}getFilterQuery(){return this.open?this.value.trim().toLowerCase():``}get usesAsyncSearch(){return this.async&&!!this.fetchOptions}getVisibleOptions(){if(this.usesAsyncSearch)return this.options.filter(e=>!this.isOptionInHiddenGroup(e));let e=this.getFilterQuery();return this.options.filter(t=>this.isOptionInHiddenGroup(t)?!1:!e||n(t,e,this.filter))}getEnabledVisibleOptions(){return this.getVisibleOptions().filter(e=>!e.disabled)}clearAsyncOptionNodes(){this.querySelectorAll(`:scope > pk-option, :scope > pk-option-group, :scope > pk-separator`).forEach(e=>e.remove())}renderAsyncOptionNodes(e){this.clearAsyncOptionNodes();for(let t of e){let e=document.createElement(`pk-option`);e.value=t.value,e.textContent=t.label,this.append(e)}this.handleOptionsMutation({render:!0})}scheduleAsyncFetch(e){this.ensureAsyncFetcher().schedule(e)}ensureAsyncFetcher(){return this.asyncFetcher||=new H(()=>this.fetchOptions,{errorLabel:`autocomplete options`,onLoading:()=>{this.asyncLoading=!0,this.asyncError=null,this.renderAsyncOptionNodes([])},onResults:e=>{this.renderAsyncOptionNodes(e)},onError:e=>{this.asyncError=e},onSettled:()=>{this.asyncLoading=!1},onEmptyQuery:()=>{this.asyncLoading=!1,this.asyncError=null,this.renderAsyncOptionNodes([])}}),this.asyncFetcher}getAsyncStatusMessage(){if(!this.usesAsyncSearch||!this.open)return null;if(this.asyncLoading)return this.loadingMessage;if(this.asyncError)return this.asyncError;let e=this.value.trim();return e?this.getEnabledVisibleOptions().length===0?`No matches for "${e}".`:null:this.startTypingMessage}applyOptionState(){let e=this.getVisibleOptions(),t=this.open?this.getFilterQuery():``;x({host:this,options:this.options,visible:e,listboxId:this.listboxId,filterQuery:t,isSelected:()=>!1}),this.syncValueInput(),this.open&&(this.syncHighlight(),this.announceFilterResults())}syncValueInput(){this.input&&(this.input.value=this.value,this.input.required=this.required)}resetHighlightedIndexOnOpen(){this.highlightedIndex=this.autoHighlight?0:-1}syncHighlight(){let e=this.getEnabledVisibleOptions();for(let e of this.options)e.highlighted=!1,e.focusIndex=-1;if(e.length===0||this.highlightedIndex<0)return;this.highlightedIndex>=e.length&&(this.highlightedIndex=e.length-1);let t=e[this.highlightedIndex];t&&(t.highlighted=!0,t.focusIndex=-1,ee(t,this.listScrollContainer,`vertical`,`auto`),this.controlInput?.focus({preventScroll:!0}))}getActiveDescendant(){return this.getEnabledVisibleOptions()[this.highlightedIndex]??null}announceFilterResults(){this.liveRegion||=new o(`polite`);let e=this.getEnabledVisibleOptions().length;this.getFilterQuery()&&this.liveRegion.announce(e===0?`${this.emptyMessage}`:`${e} ${e===1?`result`:`results`} available`)}openPanel(){let e=this.controlElement;if(!e)return Promise.resolve();if(this.open)return this.controlInput?.focus({preventScroll:!0}),Promise.resolve();if(this.closing)return Promise.resolve();if(this.dispatchEvent(new M),this.closing=!1,this.panelAnimated=!1,this.open=!0,this.applyOptionState(),this.resetHighlightedIndexOnOpen(),this.usesAsyncSearch){this.asyncError=null,this.renderAsyncOptionNodes([]);let e=this.value.trim();this.asyncLoading=!!e,this.scheduleAsyncFetch(e)}return this.style.setProperty(`--pk-autocomplete-anchor-width`,`${e.getBoundingClientRect().width}px`),this.popupElement.active=!0,this.panelElement&&(this.panelElement.hidden=!1,_(this.panelElement,this.placement)),this.registerDismissHandlers(),this.syncHighlight(),this.controlInput?.focus({preventScroll:!0}),this.updateComplete.then(async()=>{let e=await L(this.popupElement,this.placement,300,{requireEvent:!0});this.panelElement&&_(this.panelElement,e),this.panelAnimated=!0,this.bindPanelEvents(),this.refreshOptions(),this.controlInput?.focus({preventScroll:!0}),this.dispatchEvent(new f),this.dispatchEvent(new CustomEvent(`pk-open-change`,{detail:{open:!0},bubbles:!0,composed:!0}))})}async closePanel(e=`unknown`){if(!this.open||this.closing)return;let t=new N(e);this.dispatchEvent(t)&&(this.unbindPanelEvents(),this.closing=!0,this.panelAnimated=!1,await R(this.panelElement),this.open=!1,this.closing=!1,this.panelAnimated=!1,this.panelElement&&(this.panelElement.hidden=!0,this.panelElement.removeAttribute(`data-side`)),this.popupElement.active=!1,this.unregisterDismissHandlers(),this.applyOptionState(),this.usesAsyncSearch&&(this.asyncFetcher?.cancel(),this.asyncLoading=!1,this.asyncError=null,this.renderAsyncOptionNodes([])),e!==`light-dismiss`&&e!==`pointer-dismiss`?this.controlInput?.focus({preventScroll:!0}):this.controlInput?.blur(),this.dispatchEvent(new ne),this.dispatchEvent(new CustomEvent(`pk-open-change`,{detail:{open:!1},bubbles:!0,composed:!0})))}registerDismissHandlers(){E(this),this.dismissRegistered=!0,document.addEventListener(`pointerdown`,this.onDocumentPointerDown,!0),document.addEventListener(`keydown`,this.onDocumentKeyDown,!0)}unregisterDismissHandlers(){this.dismissRegistered&&=(D(this),!1),document.removeEventListener(`pointerdown`,this.onDocumentPointerDown,!0),document.removeEventListener(`keydown`,this.onDocumentKeyDown,!0)}commitValue(e,{close:t=!1,emit:P=!0}={}){let B=this.value!==e;this.value=e,this.syncHasValueAttribute(),this.applyOptionState(),t&&this.closePanel(`api`),B&&P&&this.emitValueChange()}handleClear(e){e.preventDefault(),e.stopPropagation(),this.commitValue(``),this.dispatchEvent(new w),this.controlInput?.focus()}emitValueChange(){this.dispatchEvent(new CustomEvent(`pk-change`,{detail:{value:this.value},bubbles:!0,composed:!0})),this.dispatchEvent(new Event(`input`,{bubbles:!0,composed:!0})),this.dispatchEvent(new Event(`change`,{bubbles:!0,composed:!0}))}handleInput(e){let t=e.target.value;this.value=t,this.syncHasValueAttribute(),this.highlightedIndex=this.autoHighlight?0:-1,this.applyOptionState(),this.emitValueChange(),this.usesAsyncSearch&&(this.asyncError=null,this.scheduleAsyncFetch(t.trim())),this.open||this.openPanel()}handleInputKeyDown(e){if(e.key===`Escape`&&this.open)e.preventDefault(),this.closePanel(`escape`);else if(e.key===`ArrowDown`&&!this.open)e.preventDefault(),this.openPanel();else if(this.open){if(e.key===`Enter`){let t=this.getEnabledVisibleOptions();this.highlightedIndex>=0&&t[this.highlightedIndex]?(e.preventDefault(),this.commitValue(t[this.highlightedIndex].value,{close:!0})):this.closePanel(`api`)}else r.has(e.key)&&e.key!==`Enter`&&e.key!==`Escape`&&this.onListboxKeyDown(e)}}onListboxKeyDown(e){let t=this.getEnabledVisibleOptions();this.highlightedIndex=j(e,{items:t,currentIndex:this.highlightedIndex,loop:this.loopFocus,onSelect:e=>{let t=this.getEnabledVisibleOptions()[e];t&&this.commitValue(t.value,{close:!0})},onClose:()=>{this.closePanel(`escape`)},focusItem:e=>{this.highlightedIndex=e,this.syncHighlight()}})}async hide(e=`api`){await this.closePanel(e)}renderHostDecorationSlot(e){return this.hasSlotController.test(e)?q`<slot name=${e} part=${e} class=${e===`start`?`control-start`:`control-end`}></slot>`:G}render(){let e=this.getEnabledVisibleOptions(),t=this.open&&!this.usesAsyncSearch&&e.length===0,P=this.getAsyncStatusMessage(),B=(this.clearable||this.withClear)&&!!this.value&&!this.disabled;return q`
+            <input
+                class="value-input"
+                part="value-input"
+                tabindex="-1"
+                aria-hidden="true"
+                .value=${this.value}
+                ?required=${this.required}
+                @input=${()=>this.updateValidity()}
+            />
+            <div
+                part="control"
+                class=${i({control:!0,"is-disabled":this.disabled})}
+                data-popup-open=${this.open||this.closing?``:G}
+                @mousedown=${this.handleControlMouseDown}
+            >
+                ${this.renderHostDecorationSlot(`start`)}
+                <input
+                    part="input"
+                    class="autocomplete-input control-input"
+                    type="text"
+                    role="combobox"
+                    id=${this.inputId}
+                    .value=${this.value}
+                    placeholder=${this.placeholder||G}
+                    ?disabled=${this.disabled}
+                    aria-label=${this.ariaLabel??G}
+                    aria-expanded=${this.open?`true`:`false`}
+                    aria-controls=${this.listboxId}
+                    aria-autocomplete="both"
+                    @input=${this.handleInput}
+                    @keydown=${this.handleInputKeyDown}
+                />
+                ${this.renderHostDecorationSlot(`end`)}
+                ${B?q`
+                        <button
+                            type="button"
+                            class="clear-button"
+                            part="clear-button"
+                            aria-label="Clear"
+                            ?disabled=${this.disabled}
+                            @click=${this.handleClear}
+                        >
+                            <span class="clear-button-icon" aria-hidden="true">${a(J)}</span>
+                        </button>
+                    `:G}
+            </div>
+            <pk-popup
+                .active=${this.open||this.closing}
+                .anchor=${this.controlElement??``}
+                .placement=${this.placement}
+                .distance=${this.sideOffset}
+                .sync=${`width`}
+                flip
+                shift
+            >
+                <div
+                    part="panel"
+                    class=${i({panel:!0,"pk-popup-content":!0,closing:this.closing})}
+                    tabindex="-1"
+                    ?hidden=${!this.open&&!this.closing}
+                    data-open=${this.panelAnimated&&!this.closing?``:G}
+                >
+                    <div part="panel-body" class="panel-body">
+                        <!-- Messages sit beside the listbox, which may only own options. -->
+                        <div
+                            class="listbox"
+                            id=${this.listboxId}
+                            role="listbox"
+                            aria-busy=${this.usesAsyncSearch&&this.asyncLoading?`true`:G}
+                        >
+                            <slot></slot>
+                        </div>
+                        ${P?q`
+                                <div part="async-status" class="async-status" role="status">${P}</div>
+                            `:G}
+                        ${t?q`
+                                <div part="empty" class="empty">${this.emptyMessage}</div>
+                            `:G}
+                    </div>
+                </div>
+            </pk-popup>
+        `}};u([d({type:Boolean,reflect:!0})],Y.prototype,`open`,void 0),u([d({reflect:!0})],Y.prototype,`placement`,void 0),u([d({attribute:`side-offset`,type:Number})],Y.prototype,`sideOffset`,void 0),u([d({type:Boolean,reflect:!0})],Y.prototype,`clearable`,void 0),u([d({attribute:`with-clear`,type:Boolean})],Y.prototype,`withClear`,void 0),u([d({attribute:`auto-highlight`,type:Boolean})],Y.prototype,`autoHighlight`,void 0),u([d({type:Boolean,reflect:!0})],Y.prototype,`invalid`,void 0),u([d({reflect:!0})],Y.prototype,`size`,void 0),u([d({reflect:!0})],Y.prototype,`width`,void 0),u([d()],Y.prototype,`placeholder`,void 0),u([d({attribute:`empty-message`})],Y.prototype,`emptyMessage`,void 0),u([d()],Y.prototype,`value`,void 0),u([d({attribute:`default-value`})],Y.prototype,`defaultValue`,void 0),u([d()],Y.prototype,`label`,void 0),u([d()],Y.prototype,`instructions`,void 0),u([d({attribute:`aria-label`})],Y.prototype,`ariaLabel`,void 0),u([d({attribute:`loop-focus`,type:Boolean})],Y.prototype,`loopFocus`,void 0),u([d({attribute:!1})],Y.prototype,`filter`,void 0),u([d({type:Boolean,reflect:!0})],Y.prototype,`async`,void 0),u([d({attribute:`loading-message`})],Y.prototype,`loadingMessage`,void 0),u([d({attribute:`start-typing-message`})],Y.prototype,`startTypingMessage`,void 0),u([d({attribute:!1})],Y.prototype,`fetchOptions`,void 0),u([z(`pk-popup`)],Y.prototype,`popupElement`,void 0),u([z(`.control`)],Y.prototype,`controlElement`,void 0),u([z(`.control-input`)],Y.prototype,`controlInput`,void 0),u([z(`.value-input`)],Y.prototype,`input`,void 0),u([B()],Y.prototype,`highlightedIndex`,void 0),u([B()],Y.prototype,`closing`,void 0),u([B()],Y.prototype,`panelAnimated`,void 0),u([B()],Y.prototype,`asyncLoading`,void 0),u([B()],Y.prototype,`asyncError`,void 0),Y=u([W(`pk-autocomplete`)],Y);var X=t({tagName:`pk-autocomplete`,elementClass:Y,react:K.default,events:{onPkChange:`pk-change`,onPkClear:`pk-clear`,onInput:`input`,onNativeChange:`change`,onPkShow:`pk-show`,onPkAfterShow:`pk-after-show`,onPkHide:`pk-hide`,onPkAfterHide:`pk-after-hide`,onPkOpenChange:`pk-open-change`}}),Z=K.forwardRef(function({disabled:e,invalid:t,isInvalid:P,clearable:B,open:s,async:O,autoHighlight:o,withClear:G,onChange:Q,onPkChange:u,...d},W){let b=!!(t??P),a=K.useCallback(e=>{if(u?.(e),!Q)return;let t=e.detail;t&&`value`in t&&Q(t.value??``)},[u,Q]);return h.jsx(X,{ref:W,...d,...c([`disabled`,`invalid`,`clearable`,`open`,`async`,`autoHighlight`,`withClear`],{disabled:e,invalid:b,clearable:B,open:s,async:O,autoHighlight:o,withClear:G}),...Q||u?{onPkChange:a}:{}})});Z.displayName=`Autocomplete`;var l=e=>e==null?``:String(e),$=K.forwardRef(function({options:e,fetchOptions:t,value:P=``,onValueChange:B,disabled:s=!1,placeholder:O=``,emptyMessage:c=`No options found.`,loadingMessage:o=`Searching…`,startTypingMessage:G=`Start typing to search…`,showClear:Q=!1,isInvalid:u,size:d,width:W,onOpenChange:b,name:a,id:g,"aria-label":i,"aria-describedby":m,"aria-errormessage":p,"aria-labelledby":q},v){let z=!!t&&!e?.length,S=K.useMemo(()=>e??[],[e]),C=K.useMemo(()=>t?async(e,P)=>(await t(e,P)).map(e=>({value:l(e.value),label:e.label})):null,[t]);return h.jsx(Z,{ref:v,disabled:s,placeholder:O,emptyMessage:c,loadingMessage:o,startTypingMessage:G,clearable:Q,invalid:u,size:d,width:W,async:z,fetchOptions:C,name:a,id:g,value:l(P),onPkChange:e=>{B&&B(e.detail?.value??``)},onPkOpenChange:b?e=>b(!!e.detail?.open):void 0,"aria-label":i,"aria-describedby":m,"aria-errormessage":p,"aria-labelledby":q,children:!z&&S.map(e=>h.jsx(U,{value:l(e.value),disabled:e.disabled,children:e.label},l(e.value)))})});$.displayName=`AutocompleteInput`;var re=({form:e,field:t})=>{let{value:P,setValue:B,setTouched:s,errors:c}=A(e,t.name);return h.jsx(O,{name:t.name,label:t.label,instructions:t.instructions,warning:t.warning,required:t.required,errors:c,children:h.jsx($,{options:t.options,fetchOptions:t.fetchOptions,value:P==null?``:String(P),onValueChange:e=>{B(e),s()},disabled:t.disabled,placeholder:t.placeholder,emptyMessage:t.emptyMessage,showClear:t.showClear,isInvalid:c.length>0,width:t.width})})};export{re as AutocompleteField};
+//# sourceMappingURL=AutocompleteField-CWlqmEky.js.map

@@ -1,0 +1,2 @@
+function*e(t=document.activeElement){t!=null&&(yield t,`shadowRoot`in t&&t.shadowRoot&&t.shadowRoot.mode!==`closed`&&(yield*e(t.shadowRoot.activeElement)))}export{e as t};
+//# sourceMappingURL=active-elements-739kISON-D2pdg0wD.js.map

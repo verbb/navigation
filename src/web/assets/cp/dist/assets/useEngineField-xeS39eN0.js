@@ -1,0 +1,2 @@
+import{Q as e}from"./pk-state-panel-cNYYtD_p-BJI04pci.js";import{u as t}from"./Field-B62D2BwS.js";var n=e(t(),1),r=[],i=(e,t)=>{let i=n.useSyncExternalStore(e.store.subscribe.bind(e.store),()=>e.getFieldValue(t),()=>e.getFieldValue(t)),a=n.useSyncExternalStore(e.store.subscribe.bind(e.store),()=>e.getErrorMapFields()[t]||r,()=>e.getErrorMapFields()[t]||r);return{value:i,errors:a,isInvalid:a.length>0,setValue:n=>{e.setFieldValue(t,n)},setTouched:()=>{e.store.setTouched(t,!0)}}};export{i as t};
+//# sourceMappingURL=useEngineField-xeS39eN0.js.map
