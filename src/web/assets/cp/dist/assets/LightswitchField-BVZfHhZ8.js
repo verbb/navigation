@@ -1,0 +1,2 @@
+import{t as e}from"./Lightswitch-D6XACfPw.js";import{d as t,t as n}from"./Field-BaSTYsmt.js";import{t as r}from"./useEngineField-BqOw5TWC.js";var i=t(),a=({form:t,field:a})=>{let{value:o,setValue:s,errors:c}=r(t,a.name);return(0,i.jsx)(n,{name:a.name,label:a.label,instructions:a.instructions,warning:a.warning,required:a.required,errors:c,children:(0,i.jsx)(e,{checked:!!o,onCheckedChange:e=>s(e),"aria-label":a.label})})};export{a as LightswitchField};
+//# sourceMappingURL=LightswitchField-BVZfHhZ8.js.map

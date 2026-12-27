@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Updated Plugin Kit to 2.6.1 and the frontend build toolchain to Vite 8.3.8.
+
 ### Fixed
 - Fixed Dynamic nodes that list a Commerce product type not being deleted when the product type is deleted.
 - Fixed Navkit migrations dropping node custom field values. The migration now copies each menu’s node field layout.
