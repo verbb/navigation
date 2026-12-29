@@ -5,10 +5,13 @@ declare(strict_types=1);
 use Tests\Support\Fixtures\NavigationFixtureFactory as F;
 use Tests\Support\Performance\QueryProfiler;
 use Tests\Support\WebRequestSimulator as W;
+use verbb\navigation\elements\db\NodeQuery;
 use verbb\navigation\elements\Node;
 use verbb\navigation\Navigation;
 use verbb\navigation\services\NavigationCache;
 use verbb\navigation\variables\NavigationVariable;
+
+use yii\base\Event;
 
 $inAutoMode = function(callable $callback): mixed {
     $settings = Navigation::$plugin->getSettings();
@@ -123,5 +126,49 @@ it('still refuses all-site reads once they have run', function() use ($inAutoMod
         $query->exists();
 
         expect(Navigation::$plugin->getNavigationCache()->shouldCacheQuery($query))->toBeFalse();
+    });
+});
+
+it('builds the untouched query it compares with once', function() use ($inAutoMode) {
+    $menu = F::menu();
+
+    $inAutoMode(function() use ($menu) {
+        $cache = new NavigationCache();
+        $queries = [
+            Node::find()->handle($menu->handle),
+            Node::find()->handle($menu->handle)->level(1),
+            Node::find()->menuId($menu->id),
+        ];
+        $built = 0;
+        $onInit = static function() use (&$built): void {
+            $built++;
+        };
+        Event::on(NodeQuery::class, NodeQuery::EVENT_INIT, $onInit);
+
+        try {
+            foreach ($queries as $query) {
+                expect($cache->shouldCacheQuery($query))->toBeTrue();
+            }
+        } finally {
+            Event::off(NodeQuery::class, NodeQuery::EVENT_INIT, $onInit);
+        }
+
+        expect($built)->toBe(1);
+    });
+});
+
+it('checks each query on its own criteria', function() use ($inAutoMode) {
+    $menu = F::menu();
+
+    $inAutoMode(function() use ($menu) {
+        $cache = new NavigationCache();
+        $query = fn() => Node::find()->handle($menu->handle);
+
+        foreach (['first check', 'later check'] as $check) {
+            expect($cache->shouldCacheQuery($query()))->toBeTrue($check);
+            expect($cache->shouldCacheQuery($query()->title('One')))->toBeFalse($check);
+            expect($cache->shouldCacheQuery($query()->orderBy('title')))->toBeFalse($check);
+            expect($cache->shouldCacheQuery($query()->relatedTo(1)))->toBeFalse($check);
+        }
     });
 });

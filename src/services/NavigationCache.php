@@ -58,6 +58,7 @@ class NavigationCache extends Component
     private int $_invalidationBatchDepth = 0;
     private array $_pendingInvalidationTags = [];
     private array $_pendingInvalidationContexts = [];
+    private ?array $_defaultCriteria = null;
 
 
     // Public Methods
@@ -881,7 +882,12 @@ class NavigationCache extends Component
         // Compare every SQL/query property and custom-field criterion with an untouched
         // query. Only the fields represented in buildCriteriaHash may vary. This also
         // fails closed when Craft or an extension introduces a new criterion.
-        $defaults = NodeElement::find();
+        // The untouched query's criteria are kept, as collecting them reflects over every custom field.
+        if ($this->_defaultCriteria === null) {
+            $defaults = NodeElement::find();
+            $this->_defaultCriteria = get_object_vars($defaults) + $defaults->getCriteria();
+        }
+
         $allowed = array_fill_keys([
             'menuId', 'handle', 'siteId', 'status', 'type', 'level', 'id', 'limit',
             'offset', 'enabled', 'hasUrl', 'withNodeHierarchy', 'withProjectedChildren',
@@ -890,7 +896,7 @@ class NavigationCache extends Component
             'withLinkedElements',
         ], true);
         $criteria = get_object_vars($query) + $query->getCriteria();
-        $defaultCriteria = get_object_vars($defaults) + $defaults->getCriteria();
+        $defaultCriteria = $this->_defaultCriteria;
 
         // Running a query (`one()`, `count()`, `exists()`) leaves Craft's prepared SQL and field lists
         // on it. They are derived from the criteria above, so they don't change what is read.
