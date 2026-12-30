@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Changed checking whether a menu query can use the menu cache to no longer slow down with each custom field on the site, so cached menus read faster on sites with many fields. ([#494](https://github.com/verbb/navigation/issues/494))
+
+### Fixed
+- Fixed node queries filtered by a custom field with a handle such as `criteria` or `cacheTags` sharing a cached menu with unfiltered queries, so either could return the wrong nodes.
+
 ## 4.3.2 - 2026-12-28
 
 ### Changed

@@ -840,6 +840,20 @@ class NavigationCache extends Component
     }
 
     /**
+     * Returns the query's custom field criteria. `getCriteria()` returns them too, but uses reflection over every
+     * custom field on the site, and leaves out fields whose handle matches a query getter, such as `criteria`.
+     */
+    private function _customFieldCriteria(NodeQuery $query): array
+    {
+        $criteria = get_object_vars($query->getBehavior('customFields'));
+
+        // The behavior's own properties. The rest are custom field handles.
+        unset($criteria['owner'], $criteria['hasMethods'], $criteria['canSetProperties']);
+
+        return $criteria;
+    }
+
+    /**
      * Canonical front-end tree reads only — filters that change the result set but are
      * absent from buildCriteriaHash must bypass cache rather than collide (A05).
      */
@@ -889,8 +903,8 @@ class NavigationCache extends Component
             // Linked elements are loaded fresh after a cache hit, so they don't change what is cached.
             'withLinkedElements',
         ], true);
-        $criteria = get_object_vars($query) + $query->getCriteria();
-        $defaultCriteria = get_object_vars($defaults) + $defaults->getCriteria();
+        $criteria = get_object_vars($query) + $this->_customFieldCriteria($query);
+        $defaultCriteria = get_object_vars($defaults) + $this->_customFieldCriteria($defaults);
 
         // Running a query (`one()`, `count()`, `exists()`) leaves Craft's prepared SQL and field lists
         // on it. They are derived from the criteria above, so they don't change what is read.

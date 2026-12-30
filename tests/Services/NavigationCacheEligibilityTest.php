@@ -10,6 +10,8 @@ use verbb\navigation\Navigation;
 use verbb\navigation\services\NavigationCache;
 use verbb\navigation\variables\NavigationVariable;
 
+use yii\base\Behavior;
+
 $inAutoMode = function(callable $callback): mixed {
     $settings = Navigation::$plugin->getSettings();
     $previous = $settings->cacheMode;
@@ -125,3 +127,45 @@ it('still refuses all-site reads once they have run', function() use ($inAutoMod
         expect(Navigation::$plugin->getNavigationCache()->shouldCacheQuery($query))->toBeFalse();
     });
 });
+
+it('checks each query on its own criteria', function() use ($inAutoMode) {
+    $menu = F::menu();
+
+    $inAutoMode(function() use ($menu) {
+        $cache = new NavigationCache();
+        $query = fn() => Node::find()->handle($menu->handle);
+
+        foreach (['first check', 'later check'] as $check) {
+            expect($cache->shouldCacheQuery($query()))->toBeTrue($check);
+            expect($cache->shouldCacheQuery($query()->title('One')))->toBeFalse($check);
+            expect($cache->shouldCacheQuery($query()->orderBy('title')))->toBeFalse($check);
+            expect($cache->shouldCacheQuery($query()->relatedTo(1)))->toBeFalse($check);
+        }
+    });
+});
+
+it('refuses queries filtered by a custom field', function(string $handle) use ($inAutoMode) {
+    $menu = F::menu();
+
+    $inAutoMode(function() use ($menu, $handle) {
+        $cache = Navigation::$plugin->getNavigationCache();
+
+        // Craft compiles field handles into its behavior once per process, so fields saved by a test
+        // aren't on it. Stand in for it with a behavior that has two fields.
+        $query = Node::find()->handle($menu->handle);
+        $query->attachBehavior('customFields', new class() extends Behavior {
+            public mixed $color = null;
+            public mixed $criteria = null;
+        });
+
+        expect($cache->shouldCacheQuery($query))->toBeTrue();
+
+        $query->getBehavior('customFields')->$handle = 'red';
+        expect($cache->shouldCacheQuery($query))->toBeFalse();
+        expect($cache->shouldCacheQuery(clone $query))->toBeFalse();
+    });
+})->with([
+    'a normal handle' => 'color',
+    // Craft's `getCriteria()` leaves this one out, because the query has a method of that name.
+    'a handle matching a query getter' => 'criteria',
+]);
