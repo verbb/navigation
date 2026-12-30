@@ -73,6 +73,17 @@ class NodeQuery extends ElementQuery
         return parent::all($db);
     }
 
+    public function count($q = '*', $db = null): bool|int|string|null
+    {
+        // Craft counts nodes to name its own jobs for them, such as a queued resave, where an error would stop the rest of
+        // the queue. Nodes can’t be loaded while Navigation is disabled, so the job itself still fails and can be retried.
+        if (!Navigation::$plugin) {
+            return 0;
+        }
+
+        return parent::count($q, $db);
+    }
+
     /**
      * Craft restores `limit` before `populate()` runs for `one()`, so hierarchy wiring would treat the
      * single fetched row as the whole menu. Flag the read so it wires children like `limit(1)` does.

@@ -74,12 +74,14 @@ class Node extends Element
 
     public static function displayName(): string
     {
-        return Craft::t('navigation', 'Node');
+        // Craft’s own jobs, such as a queued resave, use this in their names, where an error would stop the rest of the queue.
+        // Navigation’s translations aren’t available while it’s disabled.
+        return Navigation::$plugin ? Craft::t('navigation', 'Node') : 'Node';
     }
 
     public static function pluralDisplayName(): string
     {
-        return Craft::t('navigation', 'Nodes');
+        return Navigation::$plugin ? Craft::t('navigation', 'Nodes') : 'Nodes';
     }
 
     public static function refHandle(): ?string

@@ -10,6 +10,7 @@ use verbb\navigation\models\MenuSettings;
 use Craft;
 use craft\base\Element;
 use craft\elements\User;
+use craft\errors\InvalidPluginException;
 use craft\models\FieldLayout;
 
 use yii\base\InvalidConfigException;
@@ -21,12 +22,14 @@ class Menu extends Element
 
     public static function displayName(): string
     {
-        return Craft::t('navigation', 'Menu');
+        // Craft’s own jobs, such as a queued resave, use this in their names, where an error would stop the rest of the queue.
+        // Navigation’s translations aren’t available while it’s disabled.
+        return Navigation::$plugin ? Craft::t('navigation', 'Menu') : 'Menu';
     }
 
     public static function pluralDisplayName(): string
     {
-        return Craft::t('navigation', 'Menus');
+        return Navigation::$plugin ? Craft::t('navigation', 'Menus') : 'Menus';
     }
 
     public static function refHandle(): ?string
@@ -96,6 +99,17 @@ class Menu extends Element
 
     // Public Methods
     // =========================================================================
+
+    public function setScenario($value): void
+    {
+        // Craft’s resave and propagate jobs set this just before they save each of these. While Navigation is disabled they’d otherwise
+        // finish without doing their work, so this makes them fail instead, and they can be retried.
+        if (!Navigation::$plugin) {
+            throw new InvalidPluginException('navigation', 'Menus can’t be saved while Navigation is disabled.');
+        }
+
+        parent::setScenario($value);
+    }
 
     public function getMenuHandle(): string
     {
