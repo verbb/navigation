@@ -555,7 +555,7 @@ class Menus extends Component
                 if ($propagationMethodChanged) {
                     Queue::push(new ApplyNewPropagationMethod([
                         'description' => Translation::prep('app', 'Applying new propagation method to {nav} nodes', [
-                            'menu' => $navRecord->name,
+                            'nav' => $navRecord->name,
                         ]),
                         'elementType' => Node::class,
                         'criteria' => [
@@ -566,7 +566,7 @@ class Menus extends Component
                 } elseif ($this->autoResaveNodes) {
                     Queue::push(new ResaveElements([
                         'description' => Translation::prep('app', 'Resaving {nav} nodes', [
-                            'menu' => $navRecord->name,
+                            'nav' => $navRecord->name,
                         ]),
                         'elementType' => Node::class,
                         'criteria' => [
