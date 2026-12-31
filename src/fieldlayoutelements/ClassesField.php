@@ -22,7 +22,7 @@ class ClassesField extends TextField
         return Craft::t('navigation', 'Classes');
     }
 
-    public function instructions(ElementInterface $element = null, bool $static = false): ?string
+    public function instructions(?ElementInterface $element = null, bool $static = false): ?string
     {
         return Craft::t('navigation', 'Additional CSS classes for this node.');
     }

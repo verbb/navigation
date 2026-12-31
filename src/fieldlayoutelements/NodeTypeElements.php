@@ -43,7 +43,7 @@ class NodeTypeElements extends BaseField
         return true;
     }
 
-    public function formHtml(ElementInterface $element = null, bool $static = false): ?string
+    public function formHtml(?ElementInterface $element = null, bool $static = false): ?string
     {
         if ($element->isElement()) {
             $nodeType = $element->nodeType();
@@ -133,7 +133,7 @@ class NodeTypeElements extends BaseField
         return Craft::t('navigation', 'Node Type Fields');
     }
 
-    protected function inputHtml(ElementInterface $element = null, bool $static = false): ?string
+    protected function inputHtml(?ElementInterface $element = null, bool $static = false): ?string
     {
         return null;
     }

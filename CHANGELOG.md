@@ -9,6 +9,7 @@
 - Fixed Craft’s own jobs for nodes and menus, such as resaving a menu’s nodes, stopping the rest of Craft’s queue while Navigation is disabled. Those jobs now fail instead, and can be retried from the queue manager once Navigation is enabled again.
 - Fixed the queue jobs for saved menus showing `{nav}` instead of the menu’s name.
 - Fixed node queries filtered by a custom field with a handle such as `criteria` or `cacheTags` sharing a cached menu with unfiltered queries, so either could return the wrong nodes.
+- Fixed code that’s deprecated in PHP 8.4 and later.
 
 ## 4.3.2 - 2026-12-28
 

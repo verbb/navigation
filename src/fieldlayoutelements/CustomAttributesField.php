@@ -23,7 +23,7 @@ class CustomAttributesField extends BaseNativeField
         return Craft::t('navigation', 'Custom Attributes');
     }
 
-    public function instructions(ElementInterface $element = null, bool $static = false): ?string
+    public function instructions(?ElementInterface $element = null, bool $static = false): ?string
     {
         return Craft::t('navigation', 'Additional attributes for this node.');
     }

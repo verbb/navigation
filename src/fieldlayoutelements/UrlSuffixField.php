@@ -22,7 +22,7 @@ class UrlSuffixField extends TextField
         return Craft::t('navigation', 'URL Suffix');
     }
 
-    public function instructions(ElementInterface $element = null, bool $static = false): ?string
+    public function instructions(?ElementInterface $element = null, bool $static = false): ?string
     {
         return Craft::t('navigation', 'Additional content appended to the element‘s URL.');
     }

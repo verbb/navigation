@@ -23,7 +23,7 @@ class NewWindowField extends BaseNativeField
         return Craft::t('navigation', 'New Window');
     }
 
-    public function instructions(ElementInterface $element = null, bool $static = false): ?string
+    public function instructions(?ElementInterface $element = null, bool $static = false): ?string
     {
         return Craft::t('navigation', 'Whether to open this node in a new window.');
     }

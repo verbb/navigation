@@ -73,7 +73,7 @@ class MenusController extends Controller
         ]);
     }
 
-    public function actionEditMenu(int $menuId = null, ?int $navId = null, MenuSettings $nav = null, array $limitValues = []): Response
+    public function actionEditMenu(?int $menuId = null, ?int $navId = null, ?MenuSettings $nav = null, array $limitValues = []): Response
     {
         $menuId = DeprecationHelper::resolveMenuIdParam($menuId, $navId, 'navigation.cp.editMenu.navId');
 
@@ -138,7 +138,7 @@ class MenusController extends Controller
         ]);
     }
 
-    public function actionBuildMenu(int $menuId = null, ?int $navId = null): Response
+    public function actionBuildMenu(?int $menuId = null, ?int $navId = null): Response
     {
         /* @var Settings $settings */
         $settings = Navigation::$plugin->getSettings();
